@@ -9,14 +9,14 @@ import (
 	"os"
 	"time"
 
-	"github.com/bot-loop/ops-board/alert"
-	"github.com/bot-loop/ops-board/candidate"
-	"github.com/bot-loop/ops-board/export"
-	"github.com/bot-loop/ops-board/rules"
-	"github.com/bot-loop/ops-board/runrecord"
-	"github.com/bot-loop/ops-board/score"
-	"github.com/bot-loop/ops-board/sketch"
-	"github.com/bot-loop/ops-board/weekly"
+	"github.com/ai-workkit/ops-board/alert"
+	"github.com/ai-workkit/ops-board/candidate"
+	"github.com/ai-workkit/ops-board/export"
+	"github.com/ai-workkit/ops-board/rules"
+	"github.com/ai-workkit/ops-board/runrecord"
+	"github.com/ai-workkit/ops-board/score"
+	"github.com/ai-workkit/ops-board/sketch"
+	"github.com/ai-workkit/ops-board/weekly"
 )
 
 type reportOptions struct {

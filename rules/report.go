@@ -11,7 +11,7 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/bot-loop/ops-board/sketch"
+	"github.com/ai-workkit/ops-board/sketch"
 )
 
 const (

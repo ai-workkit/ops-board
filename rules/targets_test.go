@@ -11,7 +11,7 @@ import (
 const validTargets = `schema: ops-board.issue_targets.v1
 id: issue-targets
 targets:
-  - {service: demo-shop, tracker: github, container: bot-loop/ops-board, labels: [performance]}
+  - {service: demo-shop, tracker: github, container: ai-workkit/ops-board, labels: [performance]}
   - {service: billing, tracker: jira, container: OPS_1}
 `
 
@@ -26,7 +26,7 @@ func TestLoadIssueTargetsFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	x, ok := got.Target("demo-shop")
-	if !ok || x.Tracker != "github" || x.Container != "bot-loop/ops-board" || !slices.Equal(x.Labels, []string{"performance"}) {
+	if !ok || x.Tracker != "github" || x.Container != "ai-workkit/ops-board" || !slices.Equal(x.Labels, []string{"performance"}) {
 		t.Errorf("%+v", x)
 	}
 	if got.ID != "issue-targets" || len(got.Version) != 16 {
@@ -56,9 +56,9 @@ func TestLoadIssueTargetsRejects(t *testing.T) {
 		"no_service":       {"service: billing", "service: ''"},
 		"repeated_service": {"service: billing", "service: demo-shop"},
 		"tracker":          {"tracker: jira", "tracker: gitlab"},
-		"github_container": {"container: bot-loop/ops-board", "container: bot-loop"},
+		"github_container": {"container: ai-workkit/ops-board", "container: ai-workkit"},
 		"jira_container":   {"container: OPS_1", "container: ops"},
-		"long_container":   {"container: bot-loop/ops-board", "container: a/" + strings.Repeat("b", 199)},
+		"long_container":   {"container: ai-workkit/ops-board", "container: a/" + strings.Repeat("b", 199)},
 		"empty_label":      {"[performance]", "['']"},
 		"long_label":       {"[performance]", "[" + strings.Repeat("a", 201) + "]"},
 		"many_labels":      {"[performance]", "[a, b, c, d, e, f, g, h, i, j, k]"},

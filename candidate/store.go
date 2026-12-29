@@ -11,8 +11,8 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/bot-loop/ops-board/internal/sqlitedb"
-	"github.com/bot-loop/ops-board/sketch"
+	"github.com/ai-workkit/ops-board/internal/sqlitedb"
+	"github.com/ai-workkit/ops-board/sketch"
 )
 
 //go:embed schema.sql

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/bot-loop/ops-board/rules"
+	"github.com/ai-workkit/ops-board/rules"
 )
 
 // 판정이 남기는 이력의 원인이다.

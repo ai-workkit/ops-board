@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bot-loop/ops-board/candidate"
+	"github.com/ai-workkit/ops-board/candidate"
 )
 
 type listJSON struct {

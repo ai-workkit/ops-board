@@ -15,7 +15,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bot-loop/ops-board/internal/backend"
+	"github.com/ai-workkit/ops-board/internal/backend"
 )
 
 // Point는 시계열의 값 하나다.

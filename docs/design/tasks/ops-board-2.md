@@ -1,6 +1,6 @@
 # 엔드포인트별 시간대 DDSketch 누적과 내보내기
 
-- 이슈: bot-loop/ops-board#2. 읽는 쪽: bot-loop/ontology#19, 뒤 작업: bot-loop/ops-board#3
+- 이슈: ai-workkit/ops-board#2. 읽는 쪽: ai-workkit/ontology#19, 뒤 작업: ai-workkit/ops-board#3
 - 만드는 것: OTLP JSON span을 받아 시간 창별 DDSketch를 SQLite에 누적하는 `sketch` 패키지, 닫힌 창을 JSON Lines로 내는 `export` 패키지
 
 ## 목표

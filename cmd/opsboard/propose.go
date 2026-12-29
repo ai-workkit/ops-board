@@ -11,13 +11,13 @@ import (
 	"slices"
 	"time"
 
-	"github.com/bot-loop/bot-record/record"
-	"github.com/bot-loop/ops-board/alert"
-	"github.com/bot-loop/ops-board/candidate"
-	"github.com/bot-loop/ops-board/evidence"
-	"github.com/bot-loop/ops-board/proposal"
-	"github.com/bot-loop/ops-board/rules"
-	"github.com/bot-loop/ops-board/runrecord"
+	"github.com/ai-workkit/bot-record/record"
+	"github.com/ai-workkit/ops-board/alert"
+	"github.com/ai-workkit/ops-board/candidate"
+	"github.com/ai-workkit/ops-board/evidence"
+	"github.com/ai-workkit/ops-board/proposal"
+	"github.com/ai-workkit/ops-board/rules"
+	"github.com/ai-workkit/ops-board/runrecord"
 )
 
 const (

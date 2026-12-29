@@ -9,8 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bot-loop/ops-board/alert"
-	"github.com/bot-loop/ops-board/score"
+	"github.com/ai-workkit/ops-board/alert"
+	"github.com/ai-workkit/ops-board/score"
 )
 
 // alertsFile은 subject마다 정한 심각도의 발생 n개를 하루 간격으로 만든다. 마지막 발생은 now 하루 전이다.

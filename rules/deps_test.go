@@ -36,7 +36,7 @@ func TestDependenciesMatchDesign(t *testing.T) {
 	}
 	var imported []string
 	for _, path := range pkg.Imports {
-		if rest, ok := strings.CutPrefix(path, "github.com/bot-loop/ops-board/"); ok {
+		if rest, ok := strings.CutPrefix(path, "github.com/ai-workkit/ops-board/"); ok {
 			imported = append(imported, rest)
 		}
 	}

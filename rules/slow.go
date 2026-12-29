@@ -10,7 +10,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/bot-loop/ops-board/sketch"
+	"github.com/ai-workkit/ops-board/sketch"
 )
 
 // DayState는 업무일 하루의 업무 시간대 상태다.

@@ -12,7 +12,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/bot-loop/ops-board/internal/otlp"
+	"github.com/ai-workkit/ops-board/internal/otlp"
 )
 
 const maxNameBytes = 200

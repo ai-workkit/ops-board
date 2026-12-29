@@ -16,7 +16,7 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/bot-loop/ops-board/metrics"
+	"github.com/ai-workkit/ops-board/metrics"
 )
 
 const burnSchema = "ops-board.burn_rule.v1"

@@ -8,7 +8,7 @@ import (
 	"net/url"
 	"time"
 
-	"github.com/bot-loop/ops-board/internal/backend"
+	"github.com/ai-workkit/ops-board/internal/backend"
 )
 
 // Alertmanager는 음소거 목록을 읽는다. 쓰는 메서드는 없다.

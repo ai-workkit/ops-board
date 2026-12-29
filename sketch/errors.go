@@ -3,7 +3,7 @@ package sketch
 import (
 	"errors"
 
-	"github.com/bot-loop/ops-board/internal/otlp"
+	"github.com/ai-workkit/ops-board/internal/otlp"
 )
 
 // 오류 문구에는 문서 내용, 라우트, 서비스 이름을 넣지 않는다.

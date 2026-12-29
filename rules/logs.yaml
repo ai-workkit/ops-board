@@ -8,4 +8,4 @@ max_new_per_week: 5
 max_templates: 10000
 # checkout은 읽기 전용 소스 사본의 경로다. 저장소의 파일에는 적지 않고 --checkout으로 준다.
 sources:
-  - {service: demo-shop, repo: bot-loop/ops-board, checkout: ""}
+  - {service: demo-shop, repo: ai-workkit/ops-board, checkout: ""}

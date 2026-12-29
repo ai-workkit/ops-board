@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bot-loop/ops-board/alert"
-	"github.com/bot-loop/ops-board/candidate"
-	"github.com/bot-loop/ops-board/rules"
-	"github.com/bot-loop/ops-board/sketch"
+	"github.com/ai-workkit/ops-board/alert"
+	"github.com/ai-workkit/ops-board/candidate"
+	"github.com/ai-workkit/ops-board/rules"
+	"github.com/ai-workkit/ops-board/sketch"
 )
 
 const muteRuleFile = "../../rules/mute.yaml"
@@ -358,7 +358,7 @@ func TestProposeIssueSubmitsAndRecords(t *testing.T) {
 	version, _ := s["bot.rule_version"].(string)
 	wantAttrs(t, s, map[string]any{"bot.execution_status": "success", "bot.task_key": "propose-issue:" + f.slow,
 		"bot.rule_id": "issue-targets", "bot.on_behalf_of": "person:picker", "bot.ops_board.proposed": int64(1),
-		"bot.proposed_action": `{"action":"create_issue","target":"bot-loop/ops-board","reason":"issue-targets@` + version + ` ` + f.slow + `"}`})
+		"bot.proposed_action": `{"action":"create_issue","target":"ai-workkit/ops-board","reason":"issue-targets@` + version + ` ` + f.slow + `"}`})
 }
 
 // 결과를 쓰지 못한 실행은 낸 제안이 없다.

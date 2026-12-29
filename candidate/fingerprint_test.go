@@ -3,7 +3,7 @@ package candidate
 import (
 	"testing"
 
-	"github.com/bot-loop/ops-board/sketch"
+	"github.com/ai-workkit/ops-board/sketch"
 )
 
 func TestFingerprintGolden(t *testing.T) {

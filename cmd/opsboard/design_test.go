@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bot-loop/ops-board/proposal"
+	"github.com/ai-workkit/ops-board/proposal"
 )
 
 // designLine은 설계 문서에서 re에 맞는 한 줄의 첫 묶음을 돌려준다.

@@ -17,11 +17,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bot-loop/bot-record/record"
-	"github.com/bot-loop/ops-board/evidence"
-	"github.com/bot-loop/ops-board/proposal"
-	"github.com/bot-loop/ops-board/rules"
-	"github.com/bot-loop/ops-board/runrecord"
+	"github.com/ai-workkit/bot-record/record"
+	"github.com/ai-workkit/ops-board/evidence"
+	"github.com/ai-workkit/ops-board/proposal"
+	"github.com/ai-workkit/ops-board/rules"
+	"github.com/ai-workkit/ops-board/runrecord"
 )
 
 // spans는 실행 기록 파일의 줄을 읽는다. 숫자는 정수로 바꾼다. 파일이 없으면 nil이다.

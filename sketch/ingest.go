@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/DataDog/sketches-go/ddsketch"
-	"github.com/bot-loop/ops-board/internal/otlp"
+	"github.com/ai-workkit/ops-board/internal/otlp"
 )
 
 // Report는 IngestOTLP 한 번의 결과다. Spans는 NotServer부터 Accepted까지의 합과 같다.

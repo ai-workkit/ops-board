@@ -23,7 +23,7 @@ func TestLoadLogs(t *testing.T) {
 		t.Fatal(err)
 	}
 	if l.ID != "silent-error" || l.MaxNewPerWeek != 5 || len(l.Version) != 16 ||
-		l.Sources[0] != (LogSource{Service: "demo-shop", Repo: "bot-loop/ops-board"}) {
+		l.Sources[0] != (LogSource{Service: "demo-shop", Repo: "ai-workkit/ops-board"}) {
 		t.Fatalf("%+v", l)
 	}
 }
@@ -40,7 +40,7 @@ func TestLoadLogsRejects(t *testing.T) {
 		"min_count":         {"min_count: 5", "min_count: 0"},
 		"min_days":          {"min_days: 2", "min_days: 8"},
 		"max_templates":     {"max_templates: 10000", "max_templates: 0"},
-		"repo":              {"repo: bot-loop/ops-board", "repo: /tmp/x/y"},
+		"repo":              {"repo: ai-workkit/ops-board", "repo: /tmp/x/y"},
 		"duplicate_service": {"sources:\n", "sources:\n  - {service: demo-shop, repo: a/b}\n"},
 	} {
 		t.Run(name, func(t *testing.T) {

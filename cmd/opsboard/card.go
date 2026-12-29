@@ -10,12 +10,12 @@ import (
 	"os"
 	"time"
 
-	"github.com/bot-loop/ops-board/alert"
-	"github.com/bot-loop/ops-board/card"
-	"github.com/bot-loop/ops-board/evidence"
-	"github.com/bot-loop/ops-board/metrics"
-	"github.com/bot-loop/ops-board/rules"
-	"github.com/bot-loop/ops-board/runrecord"
+	"github.com/ai-workkit/ops-board/alert"
+	"github.com/ai-workkit/ops-board/card"
+	"github.com/ai-workkit/ops-board/evidence"
+	"github.com/ai-workkit/ops-board/metrics"
+	"github.com/ai-workkit/ops-board/rules"
+	"github.com/ai-workkit/ops-board/runrecord"
 )
 
 var errUnknownFingerprint = errors.New("없는 지문")

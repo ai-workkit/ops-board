@@ -13,8 +13,8 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/bot-loop/ops-board/export"
-	"github.com/bot-loop/ops-board/sketch"
+	"github.com/ai-workkit/ops-board/export"
+	"github.com/ai-workkit/ops-board/sketch"
 )
 
 const collectSchema = "ops-board.collect_rule.v1"

@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bot-loop/ops-board/sketch"
+	"github.com/ai-workkit/ops-board/sketch"
 )
 
 // 2026-12-21은 월요일이다. 14일 기간(12-08~12-21)의 업무일은 아래 10일이고 마지막이 판정 날짜다.

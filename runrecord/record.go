@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bot-loop/bot-record/record"
+	"github.com/ai-workkit/bot-record/record"
 )
 
 // botID는 ontology create_issue의 제안자 목록과 같은 이름이다.

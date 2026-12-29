@@ -9,10 +9,10 @@ import (
 	"slices"
 	"time"
 
-	"github.com/bot-loop/ops-board/alert"
-	"github.com/bot-loop/ops-board/metrics"
-	"github.com/bot-loop/ops-board/rules"
-	"github.com/bot-loop/ops-board/runrecord"
+	"github.com/ai-workkit/ops-board/alert"
+	"github.com/ai-workkit/ops-board/metrics"
+	"github.com/ai-workkit/ops-board/rules"
+	"github.com/ai-workkit/ops-board/runrecord"
 )
 
 const burnOutputSchema = "ops-board.burn.v1"

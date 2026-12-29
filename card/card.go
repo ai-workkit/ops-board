@@ -11,10 +11,10 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/bot-loop/ops-board/alert"
-	"github.com/bot-loop/ops-board/evidence"
-	"github.com/bot-loop/ops-board/metrics"
-	"github.com/bot-loop/ops-board/rules"
+	"github.com/ai-workkit/ops-board/alert"
+	"github.com/ai-workkit/ops-board/evidence"
+	"github.com/ai-workkit/ops-board/metrics"
+	"github.com/ai-workkit/ops-board/rules"
 )
 
 const (

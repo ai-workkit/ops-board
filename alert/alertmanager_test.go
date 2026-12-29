@@ -8,7 +8,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/bot-loop/ops-board/internal/backend"
+	"github.com/ai-workkit/ops-board/internal/backend"
 )
 
 func alertmanager(t *testing.T, token string, handler http.HandlerFunc) *Alertmanager {

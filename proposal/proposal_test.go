@@ -15,9 +15,9 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/bot-loop/ops-board/alert"
-	"github.com/bot-loop/ops-board/block"
-	"github.com/bot-loop/ops-board/rules"
+	"github.com/ai-workkit/ops-board/alert"
+	"github.com/ai-workkit/ops-board/block"
+	"github.com/ai-workkit/ops-board/rules"
 )
 
 var now = time.Date(2026, 12, 22, 9, 30, 0, 0, time.UTC)

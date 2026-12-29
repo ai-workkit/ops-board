@@ -19,7 +19,7 @@ import (
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/bot-loop/ops-board/local/scenario"
+	"github.com/ai-workkit/ops-board/local/scenario"
 )
 
 // serveOnce는 엔드포인트 하나짜리 핸들러를 requests번 부르고 끝난 span을 돌려준다.

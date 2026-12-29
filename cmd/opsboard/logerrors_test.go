@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bot-loop/ops-board/alert"
-	"github.com/bot-loop/ops-board/logs"
+	"github.com/ai-workkit/ops-board/alert"
+	"github.com/ai-workkit/ops-board/logs"
 )
 
 const (
@@ -110,7 +110,7 @@ func TestLogErrorsFindsPlantedError(t *testing.T) {
 	c := out.Candidates[0]
 	if c.Fingerprint != planted || c.Template != "retry gave up after * attempts" || c.Service != "demo-shop" ||
 		c.Scope != "worker" || c.Count != 5 || c.Days != 2 || c.FirstAt != "2026-12-14T01:01:00Z" ||
-		c.LastAt != "2026-12-15T02:01:00Z" || c.Code.Status != "not_checked" || c.Code.Repo != "bot-loop/ops-board" {
+		c.LastAt != "2026-12-15T02:01:00Z" || c.Code.Status != "not_checked" || c.Code.Repo != "ai-workkit/ops-board" {
 		t.Fatalf("%+v", c)
 	}
 	wantAttrs(t, oneSpan(t, l.spans()), map[string]any{
@@ -187,11 +187,11 @@ func TestLogErrorsLocatesCodeAndRoute(t *testing.T) {
 			}
 			out := logRun(t, exitOK, l.args("--checkout", "demo-shop="+src))
 			code := out.Candidates[0].Code
-			if code.Status != "found" || code.Path != "w.go" || code.Line != 2 || code.Repo != "bot-loop/ops-board" {
+			if code.Status != "found" || code.Path != "w.go" || code.Line != 2 || code.Repo != "ai-workkit/ops-board" {
 				t.Fatalf("%+v", code)
 			}
 			got := runAt(t, afterWeek, "state", "list", "--state-db", l.state())
-			want := `"code":{"status":"found","repo":"bot-loop/ops-board","path":"w.go","line":2}`
+			want := `"code":{"status":"found","repo":"ai-workkit/ops-board","path":"w.go","line":2}`
 			if got.code != exitOK || !strings.Contains(got.stdout, want) || strings.Contains(got.stdout, src) {
 				t.Fatalf("%+v", got)
 			}
