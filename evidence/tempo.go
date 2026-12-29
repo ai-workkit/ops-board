@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bot-loop/ops-board/internal/backend"
-	"github.com/bot-loop/ops-board/internal/otlp"
+	"github.com/ai-workkit/ops-board/internal/backend"
+	"github.com/ai-workkit/ops-board/internal/otlp"
 )
 
 // Tempo는 Tempo HTTP API를 읽는 Source다.

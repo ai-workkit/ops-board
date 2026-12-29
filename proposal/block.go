@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bot-loop/ops-board/alert"
-	"github.com/bot-loop/ops-board/block"
-	"github.com/bot-loop/ops-board/rules"
+	"github.com/ai-workkit/ops-board/alert"
+	"github.com/ai-workkit/ops-board/block"
+	"github.com/ai-workkit/ops-board/rules"
 )
 
 // block_ip 액션 정의의 버전이다. testdata의 사본과 테스트가 대조한다.

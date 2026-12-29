@@ -13,9 +13,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bot-loop/ops-board/alert"
-	"github.com/bot-loop/ops-board/local/accesslog"
-	"github.com/bot-loop/ops-board/proposal"
+	"github.com/ai-workkit/ops-board/alert"
+	"github.com/ai-workkit/ops-board/local/accesslog"
+	"github.com/ai-workkit/ops-board/proposal"
 )
 
 const blockRuleFile = "../../rules/block.yaml"

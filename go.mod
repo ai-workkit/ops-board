@@ -1,10 +1,10 @@
-module github.com/bot-loop/ops-board
+module github.com/ai-workkit/ops-board
 
 go 1.27
 
 require (
 	github.com/DataDog/sketches-go v1.4.8
-	github.com/bot-loop/bot-record v0.1.1
+	github.com/ai-workkit/bot-record v0.1.2-0.20261229172504-e123192000be
 	go.opentelemetry.io/otel v1.48.0
 	go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp v1.48.0
 	go.opentelemetry.io/otel/sdk v1.48.0

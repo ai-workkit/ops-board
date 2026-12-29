@@ -14,13 +14,13 @@ import (
 	"slices"
 	"time"
 
-	"github.com/bot-loop/ops-board/candidate"
-	"github.com/bot-loop/ops-board/evidence"
-	"github.com/bot-loop/ops-board/export"
-	"github.com/bot-loop/ops-board/internal/backend"
-	"github.com/bot-loop/ops-board/rules"
-	"github.com/bot-loop/ops-board/runrecord"
-	"github.com/bot-loop/ops-board/sketch"
+	"github.com/ai-workkit/ops-board/candidate"
+	"github.com/ai-workkit/ops-board/evidence"
+	"github.com/ai-workkit/ops-board/export"
+	"github.com/ai-workkit/ops-board/internal/backend"
+	"github.com/ai-workkit/ops-board/rules"
+	"github.com/ai-workkit/ops-board/runrecord"
+	"github.com/ai-workkit/ops-board/sketch"
 )
 
 const candidatesSchema = "ops-board.slow_candidates.v1"

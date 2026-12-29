@@ -12,7 +12,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/bot-loop/ops-board/local/accesslog"
+	"github.com/ai-workkit/ops-board/local/accesslog"
 )
 
 func main() {

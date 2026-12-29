@@ -16,13 +16,13 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/bot-loop/ops-board/alert"
-	"github.com/bot-loop/ops-board/candidate"
-	"github.com/bot-loop/ops-board/evidence"
-	"github.com/bot-loop/ops-board/internal/loopback"
-	"github.com/bot-loop/ops-board/rules"
-	"github.com/bot-loop/ops-board/screen"
-	"github.com/bot-loop/ops-board/sketch"
+	"github.com/ai-workkit/ops-board/alert"
+	"github.com/ai-workkit/ops-board/candidate"
+	"github.com/ai-workkit/ops-board/evidence"
+	"github.com/ai-workkit/ops-board/internal/loopback"
+	"github.com/ai-workkit/ops-board/rules"
+	"github.com/ai-workkit/ops-board/screen"
+	"github.com/ai-workkit/ops-board/sketch"
 )
 
 const shutdownTimeout = 5 * time.Second

@@ -18,7 +18,7 @@ import (
 
 	"github.com/DataDog/sketches-go/ddsketch"
 
-	"github.com/bot-loop/ops-board/internal/sqlitedb"
+	"github.com/ai-workkit/ops-board/internal/sqlitedb"
 )
 
 var (

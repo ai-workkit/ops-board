@@ -18,7 +18,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/bot-loop/ops-board/local/scenario"
+	"github.com/ai-workkit/ops-board/local/scenario"
 )
 
 const (

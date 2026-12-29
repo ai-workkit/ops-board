@@ -13,9 +13,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bot-loop/ops-board/export"
-	"github.com/bot-loop/ops-board/runrecord"
-	"github.com/bot-loop/ops-board/sketch"
+	"github.com/ai-workkit/ops-board/export"
+	"github.com/ai-workkit/ops-board/runrecord"
+	"github.com/ai-workkit/ops-board/sketch"
 )
 
 const collectSchema = "ops-board.collect.v1"

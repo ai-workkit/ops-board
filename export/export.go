@@ -15,7 +15,7 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/bot-loop/ops-board/sketch"
+	"github.com/ai-workkit/ops-board/sketch"
 )
 
 // Schema는 내보내기 형식의 이름이다.

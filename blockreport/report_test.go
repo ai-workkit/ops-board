@@ -10,7 +10,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bot-loop/ops-board/alert"
+	"github.com/ai-workkit/ops-board/alert"
 )
 
 var (

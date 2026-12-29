@@ -17,8 +17,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bot-loop/ops-board/evidence"
-	"github.com/bot-loop/ops-board/sketch"
+	"github.com/ai-workkit/ops-board/evidence"
+	"github.com/ai-workkit/ops-board/sketch"
 )
 
 const ownersFile = "../../rules/cache-owners.yaml"
@@ -66,7 +66,7 @@ func TestCacheCostOutput(t *testing.T) {
 	want := `{"schema":"ops-board.cache_cost.v1","from":"2026-12-21T00:00:00Z","to":"2026-12-22T00:00:00Z",` +
 		`"rejected":{"no_service":0,"bad_prefix":0,"no_hit":0,"key_limit":0},` +
 		`"prefixes":[{"service":"demo-shop","key_prefix":"item:","hits":9,"misses":3,"cost_ms":354,"hit_baseline":"hour",` +
-		`"repository":"bot-loop/ops-board","path":"local/demo","critical_path":{"status":"not_requested","checked":0,"on_path":0},` +
+		`"repository":"ai-workkit/ops-board","path":"local/demo","critical_path":{"status":"not_requested","checked":0,"on_path":0},` +
 		`"hours":[{"window_start":"2026-12-21T01:00:00Z","hits":9,"misses":3,"cost_ms":354}]}]}` + "\n"
 	if got.code != exitOK || got.stdout != want || got.stderr != "" {
 		t.Fatalf("%+v", got)

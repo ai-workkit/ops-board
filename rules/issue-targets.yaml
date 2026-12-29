@@ -2,4 +2,4 @@
 schema: ops-board.issue_targets.v1
 id: issue-targets
 targets:
-  - {service: demo-shop, tracker: github, container: bot-loop/ops-board, labels: [performance]}
+  - {service: demo-shop, tracker: github, container: ai-workkit/ops-board, labels: [performance]}

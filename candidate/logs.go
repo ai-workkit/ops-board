@@ -8,7 +8,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/bot-loop/ops-board/sketch"
+	"github.com/ai-workkit/ops-board/sketch"
 )
 
 // LogError는 한 주 로그에서 고른 오류 묶음 하나다.

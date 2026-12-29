@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bot-loop/ops-board/alert"
+	"github.com/ai-workkit/ops-board/alert"
 )
 
 const blockFingerprint = "583e29a3d9345f1002c85d8a667a762156f47dcacaf68ca662fecc40734c7ab3"

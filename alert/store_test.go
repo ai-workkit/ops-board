@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bot-loop/ops-board/internal/sqlitedb"
+	"github.com/ai-workkit/ops-board/internal/sqlitedb"
 )
 
 var at = time.Date(2026, 12, 22, 4, 6, 0, 0, time.UTC)

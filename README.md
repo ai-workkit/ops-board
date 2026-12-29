@@ -6,7 +6,7 @@
 - 담당자가 확인할 알림만 남긴다
 - 탐지와 알림은 봇이 하고, 이슈 생성·억제·차단은 사람이 결정한다
 
-`bot-record` 4단계(관측 규칙 기반 이슈 후보)와 5단계(공격 차단 카드)를 구현한다. 설계 원본은 `bot-loop/bot-record`의 `areas/04-observability/README.md`, `areas/05-block/README.md`.
+`bot-record` 4단계(관측 규칙 기반 이슈 후보)와 5단계(공격 차단 카드)를 구현한다. 설계 원본은 `ai-workkit/bot-record`의 `areas/04-observability/README.md`, `areas/05-block/README.md`.
 
 ## 하는 일
 
@@ -137,7 +137,7 @@ go run ./cmd/opsboard collect --in out/otel --db out/sketch.db --export-dir out/
 - 내보낸 뒤 보관 기간(35일)이 지난 집계와 `--keep`이 지난 내보내기 파일을 지움
 - 요약 JSON(`ops-board.collect.v1`)의 `files`는 읽은 순서. 회전 때문에 다시 나열하면 같은 파일이 한 번 더 들어감
 - `files[].empty_documents`는 span이 하나도 없는 새 문서 수. `{}`와 `{"resourceSpans": null}`도 여기에 셈
-- 읽는 쪽(bot-loop/ontology#19)은 이름순으로 마지막 `endpoint-window.v1.*.jsonl`을 읽음
+- 읽는 쪽(ai-workkit/ontology#19)은 이름순으로 마지막 `endpoint-window.v1.*.jsonl`을 읽음
 - 계약은 `docs/design/v0.1.md`의 #24 절
 
 ### 읽는 쪽 계정
@@ -226,7 +226,7 @@ go run ./cmd/opsboard burn --prometheus http://127.0.0.1:20090 --rules rules/bur
 - 종료 코드: 0 판정 완료(알림이 있어도 0), 1 조회나 저장소 실패, 2 인자·규칙 파일 오류, 3 `no_data`가 하나라도 있음(결과와 다른 SLO의 알림은 냄), 4 실행 기록·결과·알림 표시 저장 실패
 - 환경 변수 `OPSBOARD_PROMETHEUS_TOKEN`: 있으면 `Authorization: Bearer`로 보냄. 이때 주소는 `https`나 `127.0.0.1`만 받음
 - Prometheus의 자료가 72시간보다 짧으면 있는 만큼으로 계산함. 새로 켠 Prometheus의 ticket 쌍은 짧은 기간의 값
-- 예약 실행은 봇 정의의 `schedule` 트리거(bot-loop/bot-runtime#31)가 맡음. 그전에 손으로 걸 때의 cron 예(매분). 규칙 파일은 저장소 루트에서 먼저 설치함
+- 예약 실행은 봇 정의의 `schedule` 트리거(ai-workkit/bot-runtime#31)가 맡음. 그전에 손으로 걸 때의 cron 예(매분). 규칙 파일은 저장소 루트에서 먼저 설치함
 
 ```sh
 sudo install -D -m 0644 rules/burn.yaml /etc/ops-board/burn.yaml
@@ -257,7 +257,7 @@ go run ./cmd/opsboard propose mute --alerts-db out/alerts.db --rules rules/mute.
 - 표는 `helpful_reaction` Score로도 남음. 새로 만드는 Score 파일은 0600
 - 제안 조건은 `rules/mute.yaml`. 14일 안에 4번 이상 발생, 지금 ticket, 「봐야 했음」 0명, 「안 봐도 됐음」 서로 다른 2명 이상. 기간 72h, 같은 알림은 168h 안에 다시 제안하지 않음
 - page 알림은 제안하지 않고, 매처에는 `severity="ticket"`을 넣음
-- 한 번 실행에 제안 하나. `<out-dir>/<ID>.json`으로 냄. 승인 전까지 알림은 계속 나감. 제출(bot-loop/bot-runtime#29)과 실행(bot-loop/bot-guard#26)은 아직 없음
+- 한 번 실행에 제안 하나. `<out-dir>/<ID>.json`으로 냄. 승인 전까지 알림은 계속 나감. 제출(ai-workkit/bot-runtime#29)과 실행(ai-workkit/bot-guard#26)은 아직 없음
 - 종료 코드: 0 실행 완료(제안이 없어도 0), 1 저장소 실패나 거부한 파라미터(`rejected`), 2 인자·규칙 파일 오류, `--data-scope customer`, 없는 지문이나 발생(`vote`), 4 실행 기록·결과·Score·제안 저장 실패
 - 계약은 `docs/design/v0.2.md`의 #9 절
 
@@ -276,7 +276,7 @@ go run ./cmd/opsboard propose issue --state-db out/candidates.db --targets rules
 - `--candidates`는 `candidates` 결과 파일. 지문이 같은 후보의 표본 trace를 본문에 넣음
 - `<out-dir>/<ID>.json`과 본문 `<ID>.body.md`를 냄. 같은 후보를 같은 날(UTC) 다시 제안하면 ID가 같고 먼저 낸 파일을 덮지 않음. 두 번째 실행의 `--by`와 본문은 파일에 반영되지 않음
 - 본문에서 밖에서 온 값은 CommonMark 코드 스팬으로 감쌈. Jira 마크업에서의 표시는 확인하지 않음
-- 제출(bot-loop/bot-runtime#29)과 이슈 생성(bot-loop/bot-guard#7)은 아직 없음
+- 제출(ai-workkit/bot-runtime#29)과 이슈 생성(ai-workkit/bot-guard#7)은 아직 없음
 - 종료 코드: 0 제안을 냄, 1 저장소·`candidates` 파일 실패나 상한을 넘은 본문, 2 인자·규칙 파일 오류, `--data-scope customer`, 없는 지문, `open`이 아닌 후보, 근거 없는 후보, 대상이 없는 서비스, 4 실행 기록·결과·제안 저장 실패
 - 계약은 `docs/design/v0.2.md`의 #10 절
 
@@ -294,7 +294,7 @@ go run ./cmd/opsboard report --week 2026-W51 --db out/sketch.db --state-db out/c
 
 ```json
 {"schema":"ops-board.issues.v1","as_of":"2026-12-28T00:00:00Z",
- "issues":[{"ref":"bot-loop/ops-board#101","dedupe_key":"<후보 지문>","created_at":"2026-12-02T01:00:00Z","closed_at":"2026-12-10T01:00:00Z"}]}
+ "issues":[{"ref":"ai-workkit/ops-board#101","dedupe_key":"<후보 지문>","created_at":"2026-12-02T01:00:00Z","closed_at":"2026-12-10T01:00:00Z"}]}
 ```
 
 - `delta_ms`(Score `p50_delta_ms`)는 「닫힌 뒤 14일의 업무 시간대 p50 - 이슈가 생기기 전 14일의 업무 시간대 p50」. 음수가 개선
@@ -359,7 +359,7 @@ go run ./cmd/opsboard card --alerts-db out/alerts.db --fingerprint <지문> --ru
 - 종료 코드: 0 카드를 냄(항목이 실패해도 0, 경고는 stderr), 1 알림 저장소 실패, 2 인자·규칙 파일 오류나 없는 지문, 4 실행 기록이나 결과 저장 실패
 - 토큰 환경 변수는 `OPSBOARD_PROMETHEUS_TOKEN`, `OPSBOARD_TEMPO_TOKEN`
 - 문자열에는 라벨 값 같은 외부 입력이 섞이므로 그리는 쪽이 이스케이프해야 함
-- 메신저 게시는 bot-loop/work-bot의 몫이고 아직 없음
+- 메신저 게시는 ai-workkit/work-bot의 몫이고 아직 없음
 - 계약은 `docs/design/v0.2.md`의 #21 절
 
 ### 첫 정보 시간과 멈출 조건
@@ -532,7 +532,7 @@ go run ./cmd/opsboard block-report --week 2026-W53 --records block-records.json 
 
 - 낸 제안은 `propose block`이 남긴 `--alerts-db`에서 읽음. 읽기 전용으로 열며, 없는 파일, 빈 파일, 스키마 버전이 다른 파일은 실패(종료 코드 1)
 - `--records`의 한 객체에 같은 키가 두 번 있으면 실패
-- 승인, 실행, 게이트웨이 규칙은 `--records` 파일에서 받음. 이 파일을 만드는 쪽(bot-loop/ops-board#16)은 아직 없음
+- 승인, 실행, 게이트웨이 규칙은 `--records` 파일에서 받음. 이 파일을 만드는 쪽(ai-workkit/ops-board#16)은 아직 없음
 - 시간대와 만료 뒤 봐주는 시간(`expiry_grace`)은 `rules/block-report.yaml`. 사람이 PR로 바꿈
 
 ```json
@@ -564,7 +564,7 @@ go run ./cmd/opsboard block-report --week 2026-W53 --records block-records.json 
 
 ## 실행 기록
 
-`burn`, `card`, `collect`, `collect-check`, `candidates`, `cache-cost`, `propose mute`, `propose issue`, `propose block`, `log-errors`, `report`, `block-report`는 실행마다 `record.Span`(bot-record v0.1.1) 한 줄을 `--spans-out`(기본 `out/spans.jsonl`)에 붙임.
+`burn`, `card`, `collect`, `collect-check`, `candidates`, `cache-cost`, `propose mute`, `propose issue`, `propose block`, `log-errors`, `report`, `block-report`는 실행마다 `record.Span`(bot-record e123192000be) 한 줄을 `--spans-out`(기본 `out/spans.jsonl`)에 붙임.
 
 - 필수 인자: `--bot-version`, `--trigger`(`human`, `schedule`, `interject`, `bot`), `--data-scope`(`internal`, `customer`)
 - 순서: 인자·규칙 파일 확인 → 판정과 상태 반영 → span 검증과 `--spans-out` 열기 → 결과 쓰기 → 제안 문서를 `--out-dir`의 임시 파일로 준비(`propose mute`, `propose issue`, `propose block`) → span 저장 → 제안 문서 이름 바꾸기 → 알림을 내보냈거나 제안했다는 표시(`burn`, `collect-check`, `propose mute`, `propose block`)
@@ -649,21 +649,21 @@ go test -race ./...
 - `rules`, `opsboard candidates`: 합성 span으로 N일 경계, 업무 시간대 밖, 요청 0, 완전 정지, 종료 코드를 `go test -race`로 확인함
 - 기준값이 실제 서비스에 맞는지는 확인하지 못함. 운영 자료 2주치로 후보 수를 본 뒤 사람이 고침
 - 공휴일은 따로 다루지 않음. 요청이 줄면 모르는 날이 되고 그대로면 업무일로 셈
-- ontology 저장된 질의(bot-loop/ontology#28)는 아직 없어 `--known`은 손으로 만든 파일로만 확인함
+- ontology 저장된 질의(ai-workkit/ontology#28)는 아직 없어 `--known`은 손으로 만든 파일로만 확인함
 - `candidate`, `internal/sqlitedb`, `opsboard state`: 합성 판정과 합성 span으로 지문 고정 값, 재등장, 되돌아온 후보, 거절 만료, 롤백, 다른 저장소 파일 거부를 `go test -race`로 확인함
 - 상태 저장소의 스키마 올리기는 시험용 두 단계로만 확인함. 여러 프로세스가 동시에 상태를 바꾸는 상황은 시험하지 않음
 - 라우트 표기가 바뀐 배포는 새 지문이 됨. 자동으로 잇지 않음
 - 거절 상한 180일은 가정값
 - `opsboard collect`: 고정 span 파일로 골든 출력과의 일치, 쓰는 중인 줄, 회전, 깨진 입력, 정리 순서, 파일 권한, 실행 기록을 `go test -race`로 확인함
 - 읽는 쪽 계정: arm64 Linux 컨테이너에서 디렉터리 `10001:20000` `2750`에 `collect`를 실행해 파일이 `0640`임을 확인함. 그룹의 다른 사용자는 읽기 성공·쓰기 거부, 그룹 밖 사용자는 읽기 거부
-- ontology 수집기(bot-loop/ontology#19)와의 실제 연결, 쿠버네티스 `fsGroup`, 하루 수 GB가 넘는 입력의 실행 시간은 확인하지 못함. 매번 전부 다시 읽으므로 Collector의 `max_backups`로 입력 크기를 제한해야 함
+- ontology 수집기(ai-workkit/ontology#19)와의 실제 연결, 쿠버네티스 `fsGroup`, 하루 수 GB가 넘는 입력의 실행 시간은 확인하지 못함. 매번 전부 다시 읽으므로 Collector의 `max_backups`로 입력 크기를 제한해야 함
 - 디렉터리 준비와 규칙 파일 설치 명령: arm64 Linux 컨테이너(Debian, `sudo` 없이 root)에서 실행한 뒤 수집 계정으로 `collect`, `collect-check` cron 명령을 한 번씩 돌림. 읽는 계정은 `export/`를 읽고 그 밖의 계정은 거부됨
 - cron 예는 실제 호스트의 cron으로 실행하지 않음. `burn`, `propose block` cron 명령은 돌리지 않음. `opsboard`를 주기 실행하는 구성과 `/usr/local/bin/opsboard` 설치 절차는 저장소에 없음
 - 제안 문서와 `--out` 결과의 권한(#43): `go test -race`로 권한 값만 확인함. 다른 사용자 계정으로 읽는 확인은 돌리지 않음
 - `runrecord`, 실행 기록: 합성 span으로 `Validate`, 종료 코드, 실패 기록, 저장 실패, 라우트 미포함을 `go test -race`로 확인함
-- 봇 정의는 bot-loop/bot-runtime#59로 등록됨(`enabled: false`). bot-runtime 61f8533의 `reconcile-expect -bots bots`가 낸 대사 기대 목록에 `ops-board`가 `min_runs` 0으로 있음
+- 봇 정의는 ai-workkit/bot-runtime#59로 등록됨(`enabled: false`). bot-runtime 61f8533의 `reconcile-expect -bots bots`가 낸 대사 기대 목록에 `ops-board`가 `min_runs` 0으로 있음
 - `runrecord.Own`의 속성을 bot-runtime 61f8533의 `runrecord.Execute`에 넣어 실행 기록 span이 나오는 것을 임시 테스트로 확인함
-- 런타임 처리기 `ops-board`(bot-loop/bot-runtime#39)가 없어 운영 실행의 대사는 확인하지 못함
+- 런타임 처리기 `ops-board`(ai-workkit/bot-runtime#39)가 없어 운영 실행의 대사는 확인하지 못함
 - `evidence`: 합성 trace와 가짜 Tempo 서버로 임계 경로, 순차 호출, ID 형식, 토큰·응답 상한·이름 가리기를 `go test -race`로 확인함
 - 로컬 스택의 Tempo 3.1.2에서 데모 `/orders/{id}` trace 하나를 읽어 `GET /stock/{id}` 순차 호출 6회가 임계 경로에 있는 것을 확인함. 만든 과거 자료가 없어 `opsboard candidates --tempo`를 실제 Tempo에 붙여 보지는 못함
 - 표본 수 등 `evidence`의 값은 가정값. 잘린 trace(`PARTIAL`) 응답, 여러 서비스에 걸친 trace의 시계 차이, 대용량 Tempo의 검색 시간은 확인하지 못함
@@ -703,4 +703,4 @@ go test -race ./...
 - `max_targets`를 넘은 대상은 알림이 없어 제안하지 않음. 요청이 많은 대상이 상한만큼 계속 남으면 그 아래 대상은 제안되지 않음
 - 폴더 표의 `계획` 항목은 코드가 없어 검증을 돌리지 못함
 - `opsboard report`: 합성 span과 고정 후보·이슈 목록으로 골든 출력, 병합 p50, 보관 기간 뒤의 비교, 다시 실행의 같은 Score id를 `go test -race`로 확인함. 실제 1주 보고는 운영 자료와 이슈 목록 파일이 없어 하지 못함. `ops-board.issues.v1`을 만드는 쪽은 아직 없음
-- `block-report`: 고정 기록 파일과 합성 제안으로 골든 출력, 서울 시간대의 주 경계, 만료 경계, 승인·실행 분류, 낡거나 빠진 기록의 거부, 중복 키와 알림 저장소가 아닌 파일의 거부를 `go test -race`로 확인함. 실제 적용 기록으로 만든 보고는 #16과 bot-loop/bot-guard#20이 없어 하지 못함. 게이트웨이 규칙 목록의 실제 형식도 확인하지 못함
+- `block-report`: 고정 기록 파일과 합성 제안으로 골든 출력, 서울 시간대의 주 경계, 만료 경계, 승인·실행 분류, 낡거나 빠진 기록의 거부, 중복 키와 알림 저장소가 아닌 파일의 거부를 `go test -race`로 확인함. 실제 적용 기록으로 만든 보고는 #16과 ai-workkit/bot-guard#20이 없어 하지 못함. 게이트웨이 규칙 목록의 실제 형식도 확인하지 못함

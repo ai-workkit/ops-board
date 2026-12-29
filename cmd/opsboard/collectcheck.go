@@ -8,11 +8,11 @@ import (
 	"os"
 	"time"
 
-	"github.com/bot-loop/bot-record/reconcile"
-	"github.com/bot-loop/ops-board/alert"
-	"github.com/bot-loop/ops-board/rules"
-	"github.com/bot-loop/ops-board/runrecord"
-	"github.com/bot-loop/ops-board/sketch"
+	"github.com/ai-workkit/bot-record/reconcile"
+	"github.com/ai-workkit/ops-board/alert"
+	"github.com/ai-workkit/ops-board/rules"
+	"github.com/ai-workkit/ops-board/runrecord"
+	"github.com/ai-workkit/ops-board/sketch"
 )
 
 // collectSubject는 수집 멈춤 알림의 대상이다. 저장소 하나에 대상이 하나다.

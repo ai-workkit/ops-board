@@ -9,8 +9,8 @@ import (
 	"regexp"
 	"time"
 
-	"github.com/bot-loop/ops-board/alert"
-	"github.com/bot-loop/ops-board/score"
+	"github.com/ai-workkit/ops-board/alert"
+	"github.com/ai-workkit/ops-board/score"
 )
 
 const voteOutputSchema = "ops-board.vote.v1"

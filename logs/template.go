@@ -9,7 +9,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/bot-loop/ops-board/evidence"
+	"github.com/ai-workkit/ops-board/evidence"
 )
 
 const (

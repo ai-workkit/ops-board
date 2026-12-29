@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bot-loop/ops-board/candidate"
-	"github.com/bot-loop/ops-board/logs"
-	"github.com/bot-loop/ops-board/rules"
+	"github.com/ai-workkit/ops-board/candidate"
+	"github.com/ai-workkit/ops-board/logs"
+	"github.com/ai-workkit/ops-board/rules"
 )
 
 const candidateListSchema = "ops-board.candidate_list.v2"

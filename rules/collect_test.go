@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bot-loop/ops-board/sketch"
+	"github.com/ai-workkit/ops-board/sketch"
 )
 
 func collectRule(t *testing.T) Collect {

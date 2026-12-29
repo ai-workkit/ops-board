@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bot-loop/ops-board/sketch"
+	"github.com/ai-workkit/ops-board/sketch"
 )
 
 func at(h, m int) time.Time { return time.Date(2026, 12, 21, h, m, 0, 0, time.UTC) }

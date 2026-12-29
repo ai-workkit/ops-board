@@ -10,8 +10,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/bot-loop/ops-board/internal/backend"
-	"github.com/bot-loop/ops-board/sketch"
+	"github.com/ai-workkit/ops-board/internal/backend"
+	"github.com/ai-workkit/ops-board/sketch"
 )
 
 const (

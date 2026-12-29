@@ -17,10 +17,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bot-loop/ops-board/alert"
-	"github.com/bot-loop/ops-board/candidate"
-	"github.com/bot-loop/ops-board/evidence"
-	"github.com/bot-loop/ops-board/rules"
+	"github.com/ai-workkit/ops-board/alert"
+	"github.com/ai-workkit/ops-board/candidate"
+	"github.com/ai-workkit/ops-board/evidence"
+	"github.com/ai-workkit/ops-board/rules"
 )
 
 // ErrNotFound는 Detail이 모르는 지문을 받았을 때 돌려준다.

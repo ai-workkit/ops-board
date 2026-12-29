@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bot-loop/ops-board/sketch"
+	"github.com/ai-workkit/ops-board/sketch"
 )
 
 func (f *fake) CacheMissTraces(_ context.Context, _ CacheMissQuery) ([]Match, error) {

@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bot-loop/ops-board/internal/sqlitedb"
-	"github.com/bot-loop/ops-board/rules"
+	"github.com/ai-workkit/ops-board/internal/sqlitedb"
+	"github.com/ai-workkit/ops-board/rules"
 )
 
 func TestSaveBaselinesKeepsFirst(t *testing.T) {

@@ -284,7 +284,7 @@ func TestDesignExitUsageSpanCommands(t *testing.T) {
 
 // v0.1의 의존 방향 목록은 go list의 저장소 안 import와 같다.
 func TestDesignDependencies(t *testing.T) {
-	const module = "github.com/bot-loop/ops-board/"
+	const module = "github.com/ai-workkit/ops-board/"
 	out, err := exec.CommandContext(t.Context(), "go", "list", "-f", `{{.ImportPath}} {{join .Imports " "}}`, "./...").Output()
 	if err != nil {
 		t.Fatal(err)

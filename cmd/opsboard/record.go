@@ -7,9 +7,9 @@ import (
 	"flag"
 	"fmt"
 
-	"github.com/bot-loop/bot-record/record"
-	"github.com/bot-loop/ops-board/proposal"
-	"github.com/bot-loop/ops-board/runrecord"
+	"github.com/ai-workkit/bot-record/record"
+	"github.com/ai-workkit/ops-board/proposal"
+	"github.com/ai-workkit/ops-board/runrecord"
 )
 
 // recordFlags는 실행 기록을 남기는 명령의 공통 인자다.

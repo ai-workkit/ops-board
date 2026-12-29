@@ -10,7 +10,7 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/bot-loop/ops-board/internal/loopback"
+	"github.com/ai-workkit/ops-board/internal/loopback"
 )
 
 const (

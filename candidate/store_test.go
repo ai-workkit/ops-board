@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bot-loop/ops-board/internal/sqlitedb"
-	"github.com/bot-loop/ops-board/rules"
-	"github.com/bot-loop/ops-board/sketch"
+	"github.com/ai-workkit/ops-board/internal/sqlitedb"
+	"github.com/ai-workkit/ops-board/rules"
+	"github.com/ai-workkit/ops-board/sketch"
 )
 
 func openAt(t *testing.T, path string) *Store {

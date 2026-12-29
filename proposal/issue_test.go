@@ -11,15 +11,15 @@ import (
 	"testing"
 	"unicode/utf8"
 
-	"github.com/bot-loop/ops-board/candidate"
-	"github.com/bot-loop/ops-board/evidence"
-	"github.com/bot-loop/ops-board/rules"
-	"github.com/bot-loop/ops-board/sketch"
+	"github.com/ai-workkit/ops-board/candidate"
+	"github.com/ai-workkit/ops-board/evidence"
+	"github.com/ai-workkit/ops-board/rules"
+	"github.com/ai-workkit/ops-board/sketch"
 )
 
 var update = flag.Bool("update", false, "골든 파일을 다시 씀")
 
-var issueTarget = rules.IssueTarget{Service: "demo-shop", Tracker: "github", Container: "bot-loop/ops-board",
+var issueTarget = rules.IssueTarget{Service: "demo-shop", Tracker: "github", Container: "ai-workkit/ops-board",
 	Labels: []string{"performance"}}
 
 func slowRecord() candidate.Record {
@@ -81,7 +81,7 @@ func TestProposeIssueGolden(t *testing.T) {
 	}
 	want := `{"schema":"ops-board.action_proposal.v1","id":"` + hex.EncodeToString(id[:]) + `","action_type":"create_issue",` +
 		`"action_type_version":"6aa4853a8d67f1db","requested_by":"bot:ops-board","on_behalf_of":"person:picker",` +
-		`"params":{"tracker":"github","container":"bot-loop/ops-board","title":"[성능] GET /orders/{id} p50 500ms 이상 지연 개선",` +
+		`"params":{"tracker":"github","container":"ai-workkit/ops-board","title":"[성능] GET /orders/{id} p50 500ms 이상 지연 개선",` +
 		`"body":"body.md","labels":["performance"],"dedupe_key":"` + fp + `","evidence":"endpoint:demo-shop/GET /orders/{id}"},` +
 		`"reason":"이유","evidence_refs":["endpoint:demo-shop/GET /orders/{id}"],` +
 		`"attachments":[{"name":"body.md","sha256":"` + hex.EncodeToString(sum[:]) + `","size":` + string(size) + `}],` +

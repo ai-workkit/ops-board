@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bot-loop/bot-record/record"
+	"github.com/ai-workkit/bot-record/record"
 )
 
 func valid() Run {

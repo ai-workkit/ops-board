@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bot-loop/ops-board/export"
-	"github.com/bot-loop/ops-board/sketch"
+	"github.com/ai-workkit/ops-board/export"
+	"github.com/ai-workkit/ops-board/sketch"
 )
 
 const (

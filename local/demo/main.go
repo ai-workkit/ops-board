@@ -25,7 +25,7 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
 
-	"github.com/bot-loop/ops-board/local/scenario"
+	"github.com/ai-workkit/ops-board/local/scenario"
 )
 
 // 둘의 합이 종료 시한 5초다.

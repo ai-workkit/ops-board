@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bot-loop/ops-board/rules"
-	"github.com/bot-loop/ops-board/sketch"
+	"github.com/ai-workkit/ops-board/rules"
+	"github.com/ai-workkit/ops-board/sketch"
 )
 
 const (

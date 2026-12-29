@@ -12,11 +12,11 @@ import (
 	"slices"
 	"time"
 
-	"github.com/bot-loop/ops-board/alert"
-	"github.com/bot-loop/ops-board/candidate"
-	"github.com/bot-loop/ops-board/rules"
-	"github.com/bot-loop/ops-board/score"
-	"github.com/bot-loop/ops-board/sketch"
+	"github.com/ai-workkit/ops-board/alert"
+	"github.com/ai-workkit/ops-board/candidate"
+	"github.com/ai-workkit/ops-board/rules"
+	"github.com/ai-workkit/ops-board/score"
+	"github.com/ai-workkit/ops-board/sketch"
 )
 
 const schema = "ops-board.weekly_report.v1"

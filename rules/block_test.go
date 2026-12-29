@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bot-loop/ops-board/block"
+	"github.com/ai-workkit/ops-board/block"
 )
 
 func blockRuleText(t *testing.T) string {

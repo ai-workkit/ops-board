@@ -9,10 +9,10 @@ import (
 	"os"
 	"time"
 
-	"github.com/bot-loop/ops-board/alert"
-	"github.com/bot-loop/ops-board/blockreport"
-	"github.com/bot-loop/ops-board/rules"
-	"github.com/bot-loop/ops-board/runrecord"
+	"github.com/ai-workkit/ops-board/alert"
+	"github.com/ai-workkit/ops-board/blockreport"
+	"github.com/ai-workkit/ops-board/rules"
+	"github.com/ai-workkit/ops-board/runrecord"
 )
 
 const blockReportSchema = "ops-board.block_report.v1"

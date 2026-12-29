@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bot-loop/ops-board/internal/backend"
+	"github.com/ai-workkit/ops-board/internal/backend"
 )
 
 func prometheus(t *testing.T, handler http.HandlerFunc) *Prometheus {

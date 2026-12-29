@@ -7,8 +7,8 @@ import (
 	"slices"
 	"time"
 
-	"github.com/bot-loop/ops-board/alert"
-	"github.com/bot-loop/ops-board/block"
+	"github.com/ai-workkit/ops-board/alert"
+	"github.com/ai-workkit/ops-board/block"
 )
 
 // 만료 지난 규칙의 이유다.

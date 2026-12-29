@@ -13,12 +13,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bot-loop/bot-record/record"
-	"github.com/bot-loop/ops-board/alert"
-	"github.com/bot-loop/ops-board/block"
-	"github.com/bot-loop/ops-board/proposal"
-	"github.com/bot-loop/ops-board/rules"
-	"github.com/bot-loop/ops-board/runrecord"
+	"github.com/ai-workkit/bot-record/record"
+	"github.com/ai-workkit/ops-board/alert"
+	"github.com/ai-workkit/ops-board/block"
+	"github.com/ai-workkit/ops-board/proposal"
+	"github.com/ai-workkit/ops-board/rules"
+	"github.com/ai-workkit/ops-board/runrecord"
 )
 
 const proposeBlockSchema = "ops-board.propose_block.v1"

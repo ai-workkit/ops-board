@@ -8,7 +8,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/bot-loop/ops-board/sketch"
+	"github.com/ai-workkit/ops-board/sketch"
 )
 
 // 적중 평균을 어디서 구했는지다. 뒤로 갈수록 약한 근거다.

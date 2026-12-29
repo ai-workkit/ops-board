@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bot-loop/ops-board/metrics"
+	"github.com/ai-workkit/ops-board/metrics"
 )
 
 func burnRule(t *testing.T) Burn {

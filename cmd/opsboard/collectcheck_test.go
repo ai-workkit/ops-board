@@ -11,8 +11,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/bot-loop/bot-record/reconcile"
-	"github.com/bot-loop/ops-board/sketch"
+	"github.com/ai-workkit/bot-record/reconcile"
+	"github.com/ai-workkit/ops-board/sketch"
 )
 
 const collectRuleFile = "../../rules/collect.yaml"

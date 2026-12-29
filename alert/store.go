@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/bot-loop/ops-board/internal/sqlitedb"
+	"github.com/ai-workkit/ops-board/internal/sqlitedb"
 )
 
 //go:embed schema.sql

@@ -20,7 +20,7 @@ func TestLoadOwners(t *testing.T) {
 		t.Fatal(err)
 	}
 	got, ok := o.Find("demo-shop", "item:")
-	if !ok || got.Repository != "bot-loop/ops-board" || got.Path != "local/demo" {
+	if !ok || got.Repository != "ai-workkit/ops-board" || got.Path != "local/demo" {
 		t.Fatal(got, ok)
 	}
 	// 정확히 같은 줄만 찾는다.

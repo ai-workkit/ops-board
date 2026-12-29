@@ -10,7 +10,7 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/bot-loop/ops-board/alert"
+	"github.com/ai-workkit/ops-board/alert"
 )
 
 // mute_alert 액션 정의의 버전과 상한이다. testdata의 사본과 테스트가 대조한다.

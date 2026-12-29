@@ -17,7 +17,7 @@ import (
 
 	"go.yaml.in/yaml/v4"
 
-	"github.com/bot-loop/ops-board/block"
+	"github.com/ai-workkit/ops-board/block"
 )
 
 const blockSchema = "ops-board.block_rule.v1"

@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bot-loop/ops-board/local/scenario"
+	"github.com/ai-workkit/ops-board/local/scenario"
 )
 
 func TestLoadRepositoryScenario(t *testing.T) {

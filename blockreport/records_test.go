@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/bot-loop/ops-board/rules"
+	"github.com/ai-workkit/ops-board/rules"
 )
 
 // 값 하나씩을 바꿔 거부를 확인하는 바탕이다.
