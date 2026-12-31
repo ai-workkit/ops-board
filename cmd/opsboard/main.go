@@ -21,6 +21,8 @@ const (
 )
 
 const usage = `사용법:
+  opsboard block-records --runs <디렉터리> [--gateway <이름>=<차단 목록 파일>]... [--out <파일>] [--timeout 10m]
+      --bot-version <값> --trigger <human|schedule|interject|bot> --data-scope <internal|customer> [--spans-out out/spans.jsonl]
   opsboard block-report --week <2006-W01> --records <파일> --alerts-db <파일> --rules <파일> [--out <파일>] [--timeout 10m]
       --bot-version <값> --trigger <human|schedule|interject|bot> --data-scope <internal|customer> [--spans-out out/spans.jsonl]
   opsboard burn --prometheus <URL> --rules <파일> --alerts-db <파일> [--alertmanager <URL>] [--out <파일>] [--timeout 10m]
@@ -40,7 +42,8 @@ const usage = `사용법:
   opsboard log-errors --week <2006-W01> --logs <디렉터리> --rules <파일> --state-db <파일> --alerts-db <파일> [--checkout <서비스>=<경로>]
       [--out <파일>] [--timeout 10m]
       --bot-version <값> --trigger <human|schedule|interject|bot> --data-scope internal [--spans-out out/spans.jsonl]
-  opsboard propose block --logs <디렉터리> --rules <파일> --alerts-db <파일> --out-dir <디렉터리> [--out <파일>] [--timeout 10m]
+  opsboard propose block --logs <디렉터리> --rules <파일> --alerts-db <파일> --out-dir <디렉터리>
+      [--records <파일> [--readback-checked <제안 ID>[,<제안 ID>]]] [--out <파일>] [--timeout 10m]
       --bot-version <값> --trigger <human|schedule|interject|bot> --data-scope internal [--spans-out out/spans.jsonl]
   opsboard propose mute --alerts-db <파일> --rules <파일> --out-dir <디렉터리> [--out <파일>] [--timeout 10m]
       --bot-version <값> --trigger <human|schedule|interject|bot> --data-scope internal [--spans-out out/spans.jsonl]
@@ -76,6 +79,8 @@ func main() {
 func run(ctx context.Context, args []string, e env) int {
 	if len(args) > 0 {
 		switch args[0] {
+		case "block-records":
+			return blockRecords(ctx, args[1:], e)
 		case "block-report":
 			return blockReport(ctx, args[1:], e)
 		case "burn":
