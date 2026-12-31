@@ -38,9 +38,9 @@ func TestNewMuteGolden(t *testing.T) {
 		t.Fatal(err)
 	}
 	fp := "9a1fcbd78574b024c470b043f95983e094b12accb27fb26423c16d013cf93f0d"
-	sum := sha256.Sum256([]byte("mute_alert\x0041ebe215fcd35f36\x00alert:" + fp + "\x002026-12-22"))
+	sum := sha256.Sum256([]byte("mute_alert\x00d0fba6d3dcb440c4\x00alert:" + fp + "\x002026-12-22"))
 	want := `{"schema":"ops-board.action_proposal.v1","id":"` + hex.EncodeToString(sum[:]) + `","action_type":"mute_alert",` +
-		`"action_type_version":"41ebe215fcd35f36","requested_by":"bot:ops-board","params":{"alert":"alert:` + fp + `",` +
+		`"action_type_version":"d0fba6d3dcb440c4","requested_by":"bot:ops-board","params":{"alert":"alert:` + fp + `",` +
 		`"matchers":["alertname=\"slo-burn\"","service=\"demo-shop\"","severity=\"ticket\"","subject=\"demo-shop-latency\""],` +
 		`"duration":259200,"reason":"이유"},"reason":"이유","evidence_refs":["alert:` + fp + `/4"],"attachments":[],` +
 		`"created_at":"2026-12-22T09:30:00Z"}`
