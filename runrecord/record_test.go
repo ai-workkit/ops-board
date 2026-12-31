@@ -70,7 +70,7 @@ func TestSpanInvalid(t *testing.T) {
 	}
 }
 
-// 실패한 실행은 수가 없어도 남고, collect는 규칙이 없어도 남는다.
+// 실패한 실행은 수가 없어도 남고, collect와 block-records는 규칙이 없어도 남는다.
 func TestSpanOptional(t *testing.T) {
 	r := valid()
 	r.Status, r.Counts, r.OutputRef = "failure", nil, ""
@@ -78,15 +78,17 @@ func TestSpanOptional(t *testing.T) {
 	if _, ok := s["bot.output_ref"]; err != nil || ok {
 		t.Fatalf("s = %v, err = %v", s, err)
 	}
-	r = valid()
-	r.Command, r.RuleID, r.RuleVersion = "collect", "", ""
-	r.Counts = map[string]int64{}
-	for _, k := range countKeys["collect"] {
-		r.Counts[k] = 0
-	}
-	s, err = Span(r)
-	if _, ok := s["bot.rule_id"]; err != nil || ok {
-		t.Fatalf("s = %v, err = %v", s, err)
+	for _, command := range []string{"collect", "block-records"} {
+		r = valid()
+		r.Command, r.RuleID, r.RuleVersion = command, "", ""
+		r.Counts = map[string]int64{}
+		for _, k := range countKeys[command] {
+			r.Counts[k] = 0
+		}
+		s, err = Span(r)
+		if _, ok := s["bot.rule_id"]; err != nil || ok {
+			t.Fatalf("%s: s = %v, err = %v", command, s, err)
+		}
 	}
 }
 
@@ -353,7 +355,7 @@ func TestSpanProposeBlock(t *testing.T) {
 	r.Command, r.TaskKey = "propose-block", "propose-block:t"
 	r.Counts = map[string]int64{}
 	for _, k := range []string{"records", "dropped", "clients", "targets", "excluded", "over_limit", "cooling_down", "waiting",
-		"proposed", "rejected", "notices"} {
+		"proposed", "rejected", "stopped", "notices"} {
 		r.Counts[k] = 1
 	}
 	r.Proposed = &record.ProposedAction{Action: "block_ip", Target: "203.0.113.7/32", Reason: "block-abuse@v f"}

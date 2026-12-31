@@ -131,7 +131,11 @@ type blockJSON struct {
 	Waiting      int  `json:"waiting"`
 	DailyLimited bool `json:"daily_limited"`
 	Rejected     int
-	Proposal     *struct {
+	Stopped      *struct {
+		Reason    string
+		Proposals []string
+	}
+	Proposal *struct {
 		ID     string
 		Params proposal.BlockParams
 	}

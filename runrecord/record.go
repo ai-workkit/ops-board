@@ -31,6 +31,7 @@ const maxFingerprints = 50
 
 // 명령마다 success와 undecidable에 있어야 하는 Counts의 키. 그 밖의 키는 오류다.
 var countKeys = map[string][]string{
+	"block-records": {"proposals", "executions", "readback_failed", "unblocked", "gateways", "rules"},
 	"block-report": {"proposed", "missing", "approved", "unapproved", "apply_failed", "readback_failed",
 		"readback_unknown", "wrong_blocks", "overdue"},
 	"burn":          {"slos", "page", "ticket", "stopped", "low_traffic", "no_data", "notices", "muted"},
@@ -41,19 +42,22 @@ var countKeys = map[string][]string{
 	"collect-check": {"problems", "runs", "received", "notices"},
 	"log-errors":    {"records", "errors", "templates", "alerted", "known", "new", "returned", "over_limit", "unparsed"},
 	"propose-block": {"records", "dropped", "clients", "targets", "excluded", "over_limit", "cooling_down", "waiting",
-		"proposed", "rejected", "notices"},
+		"proposed", "rejected", "stopped", "notices"},
 	"propose-issue": {"proposed"},
 	"propose-mute":  {"alerts", "eligible", "proposed", "cooling_down", "over_limit", "rejected"},
 	"report":        {"new", "returned", "converted", "deltas", "pending", "notices", "scores"},
 }
 
+// withoutRule은 규칙 파일을 쓰지 않는 명령이다.
+var withoutRule = []string{"block-records", "collect"}
+
 // Run은 실행 한 번의 사실이다.
 type Run struct {
 	BotVersion, Trigger, DataScope string
-	Command                        string // block-report, burn, card, candidates, cache-cost, collect, collect-check, log-errors, propose-block, propose-issue, propose-mute, report
+	Command                        string // block-records, block-report, burn, card, candidates, cache-cost, collect, collect-check, log-errors, propose-block, propose-issue, propose-mute, report
 	TaskKey                        string
 	Status                         string // success, failure, timeout, undecidable
-	RuleID, RuleVersion            string // 규칙을 쓰지 않는 collect는 비움
+	RuleID, RuleVersion            string // 규칙을 쓰지 않는 block-records와 collect는 비움
 	OutputRef                      string // sha256:<결과 JSON의 해시>. 결과가 없으면 비움
 	Latency                        time.Duration
 	Counts                         map[string]int64
@@ -116,7 +120,7 @@ func own(r Run) (record.Span, error) {
 	if !ok {
 		errs = append(errs, fmt.Errorf("모르는 명령: %q", r.Command))
 	}
-	if r.Command != "collect" && (r.RuleID == "" || r.RuleVersion == "") {
+	if !slices.Contains(withoutRule, r.Command) && (r.RuleID == "" || r.RuleVersion == "") {
 		errs = append(errs, fmt.Errorf("%s와 %s 필요", record.RuleID, record.RuleVersion))
 	}
 	if r.Status == "success" || r.Status == "undecidable" {

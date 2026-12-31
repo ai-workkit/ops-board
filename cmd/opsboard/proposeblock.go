@@ -16,6 +16,7 @@ import (
 	"github.com/ai-workkit/bot-record/record"
 	"github.com/ai-workkit/ops-board/alert"
 	"github.com/ai-workkit/ops-board/block"
+	"github.com/ai-workkit/ops-board/blockreport"
 	"github.com/ai-workkit/ops-board/proposal"
 	"github.com/ai-workkit/ops-board/rules"
 	"github.com/ai-workkit/ops-board/runrecord"
@@ -25,7 +26,24 @@ const proposeBlockSchema = "ops-board.propose_block.v1"
 
 type proposeBlockOptions struct {
 	logs, rules, alertsDB, outDir, out string
+	records                            string   // 비우면 적용 결과를 보지 않는다
+	checked                            []string // 사람이 readback 실패를 확인한 제안 ID
 	timeout                            time.Duration
+}
+
+// maxRecordsAge는 --records를 쓸 수 있는 기간이다. 승인을 기다릴 수 있는 시간과 같다.
+const maxRecordsAge = block.ApprovalValid
+
+// 새 제안을 멈춘 이유다.
+const (
+	stopReadbackFailed    = "readback_failed"
+	stopRecordsUnreadable = "records_unreadable"
+	stopRecordsStale      = "records_stale"
+)
+
+type outputBlockStop struct {
+	Reason    string   `json:"reason"`
+	Proposals []string `json:"proposals"` // readback이 실패한 제안의 ID
 }
 
 type proposeBlockOutput struct {
@@ -51,6 +69,7 @@ type proposeBlockOutput struct {
 	Waiting         int                  `json:"waiting"`
 	DailyLimited    bool                 `json:"daily_limited"`
 	Rejected        int                  `json:"rejected"`
+	Stopped         *outputBlockStop     `json:"stopped"`  // 멈추지 않았으면 null
 	Proposal        *proposal.Document   `json:"proposal"` // 낼 제안이 없으면 null
 	Notices         []alert.Notice       `json:"notices"`
 }
@@ -85,13 +104,16 @@ func proposeBlock(ctx context.Context, args []string, e env) int {
 	fs.StringVar(&o.rules, "rules", "", "규칙 파일")
 	fs.StringVar(&o.alertsDB, "alerts-db", "", "알림 저장소 파일. 없으면 만든다")
 	fs.StringVar(&o.outDir, "out-dir", "", "제안 문서를 둘 디렉터리")
+	fs.StringVar(&o.records, "records", "", "ops-board.block_records.v1 파일. 주면 readback 실패 뒤 제안을 멈춘다")
+	fs.Func("readback-checked", "사람이 readback 실패를 확인한 제안 ID. 쉼표로 여럿", o.addChecked)
 	fs.StringVar(&o.out, "out", "", "결과 파일. 없으면 stdout")
 	fs.DurationVar(&o.timeout, "timeout", 10*time.Minute, "실행 상한")
 	rec.register(fs)
 	if err := fs.Parse(args); err != nil {
 		return exitUsage
 	}
-	if fs.NArg() > 0 || o.logs == "" || o.rules == "" || o.alertsDB == "" || o.outDir == "" || o.timeout <= 0 || rec.missing() {
+	if fs.NArg() > 0 || o.logs == "" || o.rules == "" || o.alertsDB == "" || o.outDir == "" || o.timeout <= 0 || rec.missing() ||
+		len(o.checked) > 0 && o.records == "" {
 		_, _ = fmt.Fprintln(e.Stderr, usage)
 		return exitUsage
 	}
@@ -121,6 +143,48 @@ func proposeBlock(ctx context.Context, args []string, e env) int {
 		}
 		return res, nil
 	})
+}
+
+// addChecked는 쉼표로 나눈 제안 ID를 더한다.
+func (o *proposeBlockOptions) addChecked(s string) error {
+	for id := range strings.SplitSeq(s, ",") {
+		if !blockreport.ProposalID.MatchString(id) {
+			return errors.New("제안 ID는 64자리 소문자 16진수")
+		}
+		o.checked = append(o.checked, id)
+	}
+	return nil
+}
+
+// blockStop은 새 제안을 멈춰야 하면 이유를 돌려준다. 적용 결과를 알 수 없는 기록 파일도 멈춘다.
+func blockStop(o proposeBlockOptions, now time.Time, stderr io.Writer) *outputBlockStop {
+	if o.records == "" {
+		return nil
+	}
+	stop := &outputBlockStop{Proposals: []string{}}
+	records, err := loadBlockRecords(o.records)
+	switch {
+	case err != nil:
+		stop.Reason = stopRecordsUnreadable
+		_, _ = fmt.Fprintf(stderr, "차단 제안을 멈춤: %v\n", err)
+		return stop
+	case records.AsOf.After(now) || now.Sub(records.AsOf) > maxRecordsAge:
+		stop.Reason = stopRecordsStale
+		_, _ = fmt.Fprintf(stderr, "차단 제안을 멈춤: 기록 파일의 as_of %s가 미래이거나 %s보다 오래됨\n", stamp(records.AsOf), maxRecordsAge)
+		return stop
+	}
+	for _, id := range records.ReadbackFailed() {
+		if !slices.Contains(o.checked, id) {
+			stop.Proposals = append(stop.Proposals, id)
+		}
+	}
+	if len(stop.Proposals) == 0 {
+		return nil
+	}
+	stop.Reason = stopReadbackFailed
+	_, _ = fmt.Fprintf(stderr, "차단 제안을 멈춤: 적용 확인에 실패한 제안 %s. 게이트웨이를 확인한 뒤 --readback-checked에 넣어야 다시 제안함\n",
+		strings.Join(stop.Proposals, ", "))
+	return stop
 }
 
 func loadBlockRule(path string) (rules.Block, error) {
@@ -190,7 +254,10 @@ func runProposeBlock(ctx context.Context, o proposeBlockOptions, rule rules.Bloc
 	}
 	counts := map[string]int64{"records": reader.Records, "dropped": dropped, "clients": int64(len(clients)),
 		"targets": 0, "excluded": 0, "over_limit": 0, "cooling_down": 0, "waiting": 0, "proposed": 0, "rejected": 0,
-		"notices": 0}
+		"stopped": 0, "notices": 0}
+	if out.Stopped = blockStop(o, now, stderr); out.Stopped != nil {
+		counts["stopped"] = 1
+	}
 	// 로그가 끊긴 것과 정상 0건을 가를 수 없으므로 알림을 닫지 않는다.
 	if reader.Records == 0 {
 		res.code, res.counts = exitUndecidable, counts
@@ -248,6 +315,9 @@ func runProposeBlock(ctx context.Context, o proposeBlockOptions, rule rules.Bloc
 	var action *record.ProposedAction
 	var mark alert.BlockProposal
 	switch {
+	case out.Stopped != nil:
+		// 사람이 원인을 볼 때까지 실패로 남긴다.
+		out.Waiting, res.code = len(ready), exitFail
 	case daily >= rule.MaxPerDay:
 		out.DailyLimited, out.Waiting = true, len(ready)
 	case len(ready) > 0:
