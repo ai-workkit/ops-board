@@ -29,8 +29,8 @@ var (
 	// ErrBadRecords는 형식, 시각, 게이트웨이가 맞지 않는 차단 기록 파일이다.
 	ErrBadRecords = errors.New("blockreport: 쓸 수 없는 차단 기록 파일")
 
-	// ProposalID는 제안 문서 ID의 형식이다.
-	ProposalID = regexp.MustCompile(`^[0-9a-f]{64}$`)
+	// ProposalID는 제안 ID의 형식이다. 온톨로지가 접수하며 붙이는 p-<16진 32자>이거나 제안 문서의 ID다.
+	ProposalID = regexp.MustCompile(`^(p-[0-9a-f]{32}|[0-9a-f]{64})$`)
 	// gatewayName은 rules.GatewayName과 같은 형식이다. 이 패키지는 rules를 import하지 않는다.
 	gatewayName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 )
@@ -218,7 +218,7 @@ func parseProposal(data []byte) (p Proposal, err error) {
 		return p, err
 	}
 	if !ProposalID.MatchString(p.ID) {
-		return p, errors.New("id는 64자리 소문자 16진수")
+		return p, errors.New("id가 제안 ID의 형식이 아님")
 	}
 	if p.SubmittedAt, err = value[time.Time](m, "submitted_at"); err != nil {
 		return p, err

@@ -149,7 +149,7 @@ func proposeBlock(ctx context.Context, args []string, e env) int {
 func (o *proposeBlockOptions) addChecked(s string) error {
 	for id := range strings.SplitSeq(s, ",") {
 		if !blockreport.ProposalID.MatchString(id) {
-			return errors.New("제안 ID는 64자리 소문자 16진수")
+			return errors.New("제안 ID는 p-<16진 32자>나 64자리 소문자 16진수")
 		}
 		o.checked = append(o.checked, id)
 	}

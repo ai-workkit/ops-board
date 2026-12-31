@@ -17,6 +17,7 @@ jobs:
       - name: gofmt
         run: test -z "$(gofmt -l .)"
       - run: go vet ./...
+      - run: go vet -tags e2e ./local/e2e
       - name: compose config
         run: docker compose -f local/compose.yaml config -q
       - uses: golangci/golangci-lint-action@v8

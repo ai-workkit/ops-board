@@ -160,7 +160,7 @@ func text(run record.Run, key string) string {
 
 func (r *Runs) history(id string) (*history, error) {
 	if !ProposalID.MatchString(id) {
-		return nil, errors.New("제안 ID가 64자리 소문자 16진수가 아님")
+		return nil, errors.New("제안 ID의 형식이 아님")
 	}
 	h, ok := r.byID[id]
 	if !ok {

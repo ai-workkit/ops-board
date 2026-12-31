@@ -76,6 +76,20 @@ func TestRunsApprovals(t *testing.T) {
 	}
 }
 
+// 승인과 실행의 기록에 있는 ID는 제안 문서의 ID가 아니라 온톨로지가 접수하며 붙인 ID다.
+func TestRunsOntologyID(t *testing.T) {
+	const id = "p-0123456789abcdef0123456789abcdef"
+	_, got := readRuns(t, submitted(id)+guardLine(id, blockIP, "success", "readback_ok", claimed))
+	if len(got) != 1 || got[0].ID != id || got[0].Execution == nil {
+		t.Fatalf("%+v", got)
+	}
+	for _, bad := range []string{"p-", "p-0123", "p-0123456789ABCDEF0123456789abcdef", "0123456789abcdef0123456789abcdef", id + "0", "x" + id} {
+		if err := NewRuns().Read(t.Context(), strings.NewReader(submitted(bad))); !errors.Is(err, ErrBadRuns) {
+			t.Errorf("%q: %v", bad, err)
+		}
+	}
+}
+
 func TestRunsExecution(t *testing.T) {
 	yes, no := true, false
 	for name, c := range map[string]struct {

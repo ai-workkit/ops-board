@@ -172,6 +172,21 @@ func TestProposeBlockStopsAfterReadbackFailure(t *testing.T) {
 	}
 }
 
+// 온톨로지가 붙인 제안 ID도 멈추고, 확인하면 푼다.
+func TestProposeBlockStopsOnOntologyID(t *testing.T) {
+	const id = "p-0123456789abcdef0123456789abcdef"
+	b := newBlockDir(t)
+	b.attack(t, "a.jsonl", blockAt, 0, attacker("203.0.113.7", 200))
+	failed := b.records(t, blockAt, id)
+	out, _ := blockRun(t, blockAt, exitFail, b.args("--records", failed))
+	if out.Proposal != nil || out.Stopped == nil || strings.Join(out.Stopped.Proposals, ",") != id {
+		t.Fatalf("%+v", out)
+	}
+	if out, _ = blockRun(t, blockAt, exitOK, b.args("--records", failed, "--readback-checked", id)); out.Stopped != nil || out.Proposal == nil {
+		t.Errorf("%+v", out)
+	}
+}
+
 // 확인하지 않은 적용(settling)만 있으면 멈추지 않는다.
 func TestProposeBlockRecordsWithoutFailure(t *testing.T) {
 	b := newBlockDir(t)
