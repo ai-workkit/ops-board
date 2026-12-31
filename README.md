@@ -50,7 +50,7 @@
 | `evidence/` | 표본 trace의 임계 경로, 순차 호출, 캐시 미스 비용 | 있음 |
 | `logs/` | 운영 로그 오류의 템플릿, 알림 없이 난 것 고르기, 코드 대조 | 있음 |
 | `block/` | 게이트웨이 접근 로그 해석, 클라이언트 IP 결정, 차단 제안 | 로그 해석, 클라이언트 IP, 5분 창 집계, 차단 대역 검사. 제안 문서는 `proposal/` |
-| `local/` | OTel Collector·Tempo·Prometheus·Grafana compose, 데모 서비스, 부하 생성기, 합성 접근 로그 생성기 | 있음 |
+| `local/` | OTel Collector·Tempo·Prometheus·Grafana compose, 데모 서비스, 부하 생성기, 합성 접근 로그 생성기, 제안에서 실행까지의 확인(`e2e.sh`) | 있음 |
 | `docs/` | 설계 메모, 측정 결과 | 있음 |
 
 ## 권한 경계
@@ -276,7 +276,7 @@ go run ./cmd/opsboard propose issue --state-db out/candidates.db --targets rules
 - `--candidates`는 `candidates` 결과 파일. 지문이 같은 후보의 표본 trace를 본문에 넣음
 - `<out-dir>/<ID>.json`과 본문 `<ID>.body.md`를 냄. 같은 후보를 같은 날(UTC) 다시 제안하면 ID가 같고 먼저 낸 파일을 덮지 않음. 두 번째 실행의 `--by`와 본문은 파일에 반영되지 않음
 - 본문에서 밖에서 온 값은 CommonMark 코드 스팬으로 감쌈. Jira 마크업에서의 표시는 확인하지 않음
-- 제출(ai-workkit/bot-runtime#29)과 이슈 생성(ai-workkit/bot-guard#7)은 아직 없음
+- 이 명령은 파일까지만 냄. 제출은 런타임(ai-workkit/bot-runtime#29), 승인은 bot-approval, 이슈 생성은 bot-guard의 몫. 이은 확인은 「승인부터 실행까지」
 - 종료 코드: 0 제안을 냄, 1 저장소·`candidates` 파일 실패나 상한을 넘은 본문, 2 인자·규칙 파일 오류, `--data-scope customer`, 없는 지문, `open`이 아닌 후보, 근거 없는 후보, 대상이 없는 서비스, 4 실행 기록·결과·제안 저장 실패
 - 계약은 `docs/design/v0.2.md`의 #10 절
 
@@ -526,6 +526,30 @@ cron 예(매분). 창보다 긴 간격으로 돌리면 그 사이의 공격을 �
 * * * * * cd /srv/ops-board && ./opsboard propose block --logs /data/access --rules rules/block.yaml --alerts-db out/alerts.db --out-dir out/proposals --out out/block.json --bot-version 0.3.0 --trigger schedule --data-scope internal
 ```
 
+## 승인부터 실행까지
+
+`propose block`과 `propose issue`가 낸 문서가 승인을 거쳐 한 번만 실행되는지 ontology, bot-approval, bot-guard의 실제 실행 파일로 확인함.
+
+```sh
+local/e2e.sh [세 저장소가 있는 폴더]
+```
+
+- docker, go, cargo, openssl, git이 필요함. 폴더를 주지 않으면 세 저장소의 main을 임시 폴더에 받음. 다른 저장소의 폴더에는 쓰지 않음
+- Postgres, 키, 포트(`127.0.0.1`)는 실행마다 새로 만들고 끝나면 지움. Slack, GitHub, OTLP 수집기, 게이트웨이는 가짜라 바깥에 접속하지 않음
+- 흐름: 제안 문서 → 온톨로지 접수(봇 토큰) → 승인 카드의 버튼 → 승인 문서 → `bot-guard exec run` → 차단 목록 파일이나 이슈 → 온톨로지의 실행 기록 → `block-records`
+
+| 경우 | 확인하는 것 |
+|---|---|
+| 차단, 승인 1명 | 승인 문서 0, 실행 0. 같은 사람이 다시 누르면 `duplicate_click` |
+| 차단, 승인 2명 | 승인 문서 1, 차단 항목 1, 온톨로지의 실행 1. 다시 누르거나 같은 문서로 다시 실행해도 그대로 |
+| 이슈, 요청자가 누름 | `self_approval`, 실행 0 |
+| 이슈, 셋이 한꺼번에 누름 | 한 번만 서명하고 이슈 1 |
+| 거절 | 승인 문서 0, 실행 0. 거절 뒤의 승인은 받지 않음 |
+| 차단 기록 | 게이트와 실행기의 기록에서 승인 시각과 `applied`, `readback_ok`를 읽음 |
+
+- 런타임이 하는 제출, 토큰 발급, 클릭 전달과 수집기가 하는 사람·팀·근거 객체 넣기는 `local/e2e`의 코드가 대신함
+- 시험은 빌드 태그 `e2e`가 있어 `go test ./...`에는 들어가지 않음. CI는 컴파일만 확인함
+
 ## 차단 기록
 
 bot-approval과 bot-guard가 남긴 실행 기록(`record.Run` JSON Lines)과 bot-guard의 차단 목록 파일로 `ops-board.block_records.v1`을 만듦. `propose block --records`와 `block-report --records`의 입력. 계약은 `docs/design/v0.3.md`의 #16 절.
@@ -559,7 +583,7 @@ go run ./cmd/opsboard block-report --week 2026-W53 --records block-records.json 
 
 ```json
 {"schema":"ops-board.block_records.v1","as_of":"2027-01-04T00:30:00Z",
- "proposals":[{"id":"<제안 문서 ID, 64자리 16진수>","submitted_at":"2026-12-28T01:01:00Z",
+ "proposals":[{"id":"<제안 ID>","submitted_at":"2026-12-28T01:01:00Z",
    "approved_at":["2026-12-28T01:04:00Z","2026-12-28T01:09:00Z"],
    "execution":{"started_at":"2026-12-28T01:09:05Z","result":"applied","readback_ok":true},
    "wrong_block_at":null}],
@@ -570,6 +594,7 @@ go run ./cmd/opsboard block-report --week 2026-W53 --records block-records.json 
 | 필드 | 규칙 |
 |---|---|
 | `as_of` | 기록을 만든 시각. 보고 주의 끝 이상, 지금 이하 |
+| `id` | 온톨로지가 접수하며 붙인 `p-<16진 32자>`. 제안 문서의 ID(64자리 16진수)도 받음 |
 | `approved_at` | 승인 시각 목록. 없으면 `[]`. 승인자는 받지 않음 |
 | `execution` | 실행하지 않았으면 `null`. `result`는 `applied`, `failed`. `readback_ok`는 확인하지 않았으면 `null` |
 | `wrong_block_at` | 오차단으로 해제 사유가 정해진 시각. 없으면 `null` |
@@ -653,6 +678,7 @@ go run ./cmd/opsboard state reopen   --state-db out/candidates.db --fingerprint 
 ```sh
 gofmt -l .
 go vet ./...
+go vet -tags e2e ./local/e2e
 golangci-lint run ./...
 go test -race ./...
 ```
@@ -712,7 +738,7 @@ go test -race ./...
 - 실제 Alertmanager에 붙여 `burn --alertmanager`를 실행해 보지는 않음. 응답 형식은 v0.35.1 openapi 기준
 - `rules/mute.yaml`의 `duration`, `cooldown`은 가정값. 실제 투표와 운영 알림으로는 확인하지 않음
 - 제안의 제출, 승인, 실행과 Score 전송은 확인하지 못함
-- `propose issue`: 합성 후보로 파라미터와 본문 골든, 상태별 거부, 본문 주입, 길이 상한, 같은 날 재실행을 `go test -race`로 확인함. bot-approval 승인에서 bot-guard 이슈 생성까지의 연결, GitHub에서의 본문 표시는 확인하지 못함
+- `propose issue`: 합성 후보로 파라미터와 본문 골든, 상태별 거부, 본문 주입, 길이 상한, 같은 날 재실행을 `go test -race`로 확인함. GitHub에서의 본문 표시는 확인하지 못함
 - `log-errors`: 고정 로그와 합성 알림으로 심은 오류, 두 번 실행, 6번째 후보, 거절·되돌아옴, v1 후보 파일 올리기를 `go test -race`로 확인함
 - Collector 0.167.0의 file exporter에 OTLP 로그 5건을 보내 만든 파일에 `log-errors`를 두 번 실행해 후보 1건 뒤 0건을 확인함. 실제 운영 로그의 후보 품질은 확인하지 못함
 - 같은 로그 줄이 두 파일에 있으면 두 번 셈. 로그 `trace_id`로 근거를 붙이지 않음. 문장을 실행 중에 만드는 코드는 `not_found`
@@ -721,9 +747,12 @@ go test -race ./...
 - 위 설정의 Envoy 1.40.2(`use_remote_address: true`)를 컨테이너로 띄워 남긴 로그 3줄을 `block.Reader`로 읽어 위조한 XFF가 클라이언트로 나오지 않음을 홉 수 0에서 확인함. 홉 수 1 이상은 합성 로그로만 확인함
 - `block`, 합성 로그: 위조한 XFF, 홉 수 0·1·2, 잘못된 주소, 긴 줄, 창 경계를 `go test -race`로, `ParseLine`과 앞부분 위조를 CI의 fuzz 두 개(각 200,000번)로 확인함. Envoy 앞에 프록시를 둔 구성, 여러 XFF 헤더를 다르게 기록하는 다른 게이트웨이, 운영 로그는 확인하지 못함
 - `propose block`: 합성 로그와 고정 시각으로 만료 없는 제안 거부, 허용 목록, 보호 대역, 위조 XFF, 로그 문자열 미포함, 재제안 간격, 하루 상한, 재시도의 같은 ID를 `go test -race`로 확인함. arm64 macOS에서 `accessgen` 로그에 두 번 실행해 제안 1건 뒤 `cooling_down` 1을 확인함
-- `rules/block.yaml`의 문턱값, `gateway`, `ttl`, `never_block`은 가정값이나 예시. 오탐률, 운영 로그 크기의 실행 시간, 제안의 제출·승인·실행은 확인하지 못함
+- `rules/block.yaml`의 문턱값, `gateway`, `ttl`, `never_block`은 가정값이나 예시. 오탐률과 운영 로그 크기의 실행 시간은 확인하지 못함
 - `max_targets`를 넘은 대상은 알림이 없어 제안하지 않음. 요청이 많은 대상이 상한만큼 계속 남으면 그 아래 대상은 제안되지 않음
 - 폴더 표의 `계획` 항목은 코드가 없어 검증을 돌리지 못함
 - `opsboard report`: 합성 span과 고정 후보·이슈 목록으로 골든 출력, 병합 p50, 보관 기간 뒤의 비교, 다시 실행의 같은 Score id를 `go test -race`로 확인함. 실제 1주 보고는 운영 자료와 이슈 목록 파일이 없어 하지 못함. `ops-board.issues.v1`을 만드는 쪽은 아직 없음
-- `block-records`, `propose block`의 멈춤: 손으로 쓴 실행 기록 줄로 상태·이유 코드 14가지의 대응, 미확인 뒤 확정, 거부할 줄, 승인자·이유 미포함, `block-report`로 다시 읽기, 멈춤과 재개, 낡거나 깨진 기록 파일을 `go test -race`로 확인함. bot-approval과 bot-guard를 실제로 이어 만든 기록, 승인자 두 명의 실제 승인, 실제 게이트웨이의 차단은 확인하지 못함
+- `block-records`, `propose block`의 멈춤: 손으로 쓴 실행 기록 줄로 상태·이유 코드 14가지의 대응, 미확인 뒤 확정, 거부할 줄, 승인자·이유 미포함, `block-report`로 다시 읽기, 멈춤과 재개, 낡거나 깨진 기록 파일을 `go test -race`로 확인함. 실제 게이트웨이의 차단은 확인하지 못함
+- `local/e2e.sh`: ontology 5a5b5a8, bot-approval 2ac874a, bot-guard 4e74cd1로 arm64 macOS에서 표의 경우를 모두 확인함. 서명 키, 승인자, Slack 클릭, GitHub는 시험용임
+- 운영에서 아직 이어지지 않는 곳: 차단 제안의 근거 `alert:<지문>`과 `alert:<지문>/<발생 번호>`를 온톨로지에 넣는 수집기가 없음. `e2e`는 두 객체를 직접 넣음. 넣지 않으면 온톨로지가 볼 수 없는 객체라며 제안을 400으로 거부함
+- bot-approval의 사건은 OTLP로만 나옴. `e2e`는 가짜 수집기로 받아 파일로 적음. 운영에서 `--runs`에 쌓는 일은 없음
 - `block-report`: 고정 기록 파일과 합성 제안으로 골든 출력, 서울 시간대의 주 경계, 만료 경계, 승인·실행 분류, 낡거나 빠진 기록의 거부, 중복 키와 알림 저장소가 아닌 파일의 거부를 `go test -race`로 확인함. 실제 적용 기록으로 만든 보고는 제출(ai-workkit/bot-runtime#29)과 실제 게이트웨이(#18)가 없어 하지 못함
