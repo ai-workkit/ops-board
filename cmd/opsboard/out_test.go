@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -15,6 +16,10 @@ func TestBotResultFileMode(t *testing.T) {
 		}
 	}
 	for name, write := range map[string]func(t *testing.T, out string){
+		"alert-replay": func(t *testing.T, out string) {
+			r := newReplayRun(t, replayPrometheus(t), strings.Replace(replayRule, "> 0.05", "> 0.07", 1))
+			ran(t, exitOK, runAt(t, now, r.args("--out", out)...))
+		},
 		"block-report": func(t *testing.T, out string) {
 			d := newBlockReportDir(t)
 			d.write(t, "", emptyGateway)
