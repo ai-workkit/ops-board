@@ -11,6 +11,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/ai-workkit/ops-board/blockreport"
 )
 
 const (
@@ -95,6 +97,7 @@ func TestApprovalToExecution(t *testing.T) {
 		var got struct {
 			Proposals []struct {
 				ID         string
+				Content    string      `json:"content_sha256"`
 				ApprovedAt []time.Time `json:"approved_at"`
 				Execution  *struct {
 					Result     string
@@ -108,6 +111,14 @@ func TestApprovalToExecution(t *testing.T) {
 			t.Fatalf("%s", out)
 		}
 		for _, p := range got.Proposals {
+			// 온톨로지와 게이트를 거쳐도 제안 문서와 짝을 찾을 수 있다.
+			for _, d := range []*document{blocked, unwanted} {
+				var params struct{ CIDR string }
+				decode(t, d.Params, &params)
+				if (d.proposal == p.ID) != (p.Content == blockreport.ContentSHA256(params.CIDR, d.Reason)) {
+					t.Errorf("제안 %s와 문서 %s의 짝이 다름", p.ID, d.ID)
+				}
+			}
 			switch p.ID {
 			case blocked.proposal:
 				if len(p.ApprovedAt) != 2 || p.Execution == nil || p.Execution.Result != "applied" || p.Execution.ReadbackOK == nil || !*p.Execution.ReadbackOK {

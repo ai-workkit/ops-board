@@ -68,9 +68,9 @@ func (d blockReportDir) run(t *testing.T, more ...string) (int, string, string) 
 	return code, stdout.String(), stderr.String()
 }
 
-func (d blockReportDir) report(t *testing.T) (blockReportOutput, string) {
+func (d blockReportDir) report(t *testing.T, more ...string) (blockReportOutput, string) {
 	t.Helper()
-	code, stdout, stderr := d.run(t)
+	code, stdout, stderr := d.run(t, more...)
 	if code != exitOK {
 		t.Fatalf("code = %d, stderr = %s", code, stderr)
 	}

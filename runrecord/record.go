@@ -32,7 +32,7 @@ const maxFingerprints = 50
 // 명령마다 success와 undecidable에 있어야 하는 Counts의 키. 그 밖의 키는 오류다.
 var countKeys = map[string][]string{
 	"block-records": {"proposals", "executions", "readback_failed", "unblocked", "gateways", "rules"},
-	"block-report": {"proposed", "missing", "approved", "unapproved", "apply_failed", "readback_failed",
+	"block-report": {"proposed", "missing", "unlinked", "approved", "unapproved", "apply_failed", "readback_failed",
 		"readback_unknown", "wrong_blocks", "overdue"},
 	"burn":          {"slos", "page", "ticket", "stopped", "low_traffic", "no_data", "notices", "muted"},
 	"candidates":    {"candidates", "new", "returned", "suppressed", "issued", "resolved", "undecided", "stopped", "evidence_missing"},
