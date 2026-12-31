@@ -813,7 +813,8 @@ go test -race ./...
 - `opsboard report`: 합성 span과 고정 후보·이슈 목록으로 골든 출력, 병합 p50, 보관 기간 뒤의 비교, 다시 실행의 같은 Score id를 `go test -race`로 확인함. 실제 1주 보고는 운영 자료와 이슈 목록 파일이 없어 하지 못함. `ops-board.issues.v1`을 만드는 쪽은 아직 없음
 - `block-records`, `propose block`의 멈춤: 손으로 쓴 실행 기록 줄로 상태·이유 코드 14가지의 대응, 미확인 뒤 확정, 거부할 줄, 승인자·이유 미포함, `block-report`로 다시 읽기, 멈춤과 재개, 낡거나 깨진 기록 파일을 `go test -race`로 확인함. 실제 게이트웨이의 차단은 확인하지 못함
 - `local/e2e.sh`: ontology 5a5b5a8, bot-approval 2ac874a, bot-guard 4e74cd1로 arm64 macOS에서 표의 경우를 모두 확인함. 서명 키, 승인자, Slack 클릭, GitHub는 시험용임
-- 운영에서 아직 이어지지 않는 곳: 차단 제안의 근거 `alert:<지문>`과 `alert:<지문>/<발생 번호>`를 온톨로지에 넣는 수집기가 없음. `e2e`는 두 객체를 직접 넣음. 넣지 않으면 온톨로지가 볼 수 없는 객체라며 제안을 400으로 거부함
+- 차단 제안의 근거 `alert:<지문>`과 `alert:<지문>/<발생 번호>`는 ontology의 `collector reconcile-ops`가 알림 저장소를 읽어 넣음(ai-workkit/ontology#158). 제출하기 전에 한 번 돌려야 함. 넣지 않으면 온톨로지가 볼 수 없는 객체라며 제안을 400으로 거부함
+- `e2e`는 그 수집기를 쓰지 않고 두 객체를 직접 넣음. 운영에서 수집기부터 제출까지 이은 적은 없음
 - bot-approval의 사건은 OTLP로만 나옴. `e2e`는 가짜 수집기로 받아 파일로 적음. 운영에서 `--runs`에 쌓는 일은 없음
 - `block-report`: 고정 기록 파일과 합성 제안으로 골든 출력, 서울 시간대의 주 경계, 만료 경계, 승인·실행 분류, 낡거나 빠진 기록의 거부, 중복 키와 알림 저장소가 아닌 파일의 거부를 `go test -race`로 확인함. 실제 적용 기록으로 만든 보고는 제출(ai-workkit/bot-runtime#29)과 실제 게이트웨이(#18)가 없어 하지 못함
 - 알림 저장소의 `Claim`, `Claimed`: 같은 실행의 다시 시도, 두 실행의 겹침, 3단계 파일 올리기와 읽기를 `go test -race`로 확인함. 이 둘을 부르는 쪽(ai-workkit/bot-runtime#39)은 아직 잇지 않음
