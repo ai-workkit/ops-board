@@ -17,6 +17,7 @@
 - 알림 반응 투표를 집계해 `mute_alert` 액션 제안을 낸다. 승인은 사람이, 실행은 bot-guard가 한다
 - "이슈로 만들기", "차단" 제안을 `bot-approval`로 넘긴다. 차단은 2인 승인과 만료 시각이 필수다
 - 수집이 멈추면 정상으로 간주하지 않고 알린다
+- 경보 규칙을 바꾸기 전에 옛 규칙과 새 규칙을 지난 지표에 다시 돌려 놓치는 장애, 늦어지는 시간, 줄어드는 울림을 낸다
 
 ## 하지 않는 일
 
@@ -29,7 +30,7 @@
 | 경로 | 내용 | 상태 |
 |---|---|---|
 | `.github/workflows/ci.yml` | 이 저장소 CI | 있음 |
-| `cmd/opsboard/` | 수집·규칙·보고 CLI와 읽기 전용 화면 | `burn`, `card`, `collect`, `collect-check`, `candidates`, `cache-cost`, `state`, `vote`, `propose mute`, `propose issue`, `propose block`, `log-errors`, `serve`, `report`, `block-report`, `block-records`만 있음 |
+| `cmd/opsboard/` | 수집·규칙·보고 CLI와 읽기 전용 화면 | `alert-replay`, `burn`, `card`, `collect`, `collect-check`, `candidates`, `cache-cost`, `state`, `vote`, `propose mute`, `propose issue`, `propose block`, `log-errors`, `serve`, `report`, `block-report`, `block-records`만 있음 |
 | `sketch/` | 엔드포인트별 시간대 DDSketch 누적 | 있음 |
 | `export/` | 닫힌 시간 창의 JSON Lines 내보내기(`ops-board.endpoint_window.v1`) | 있음 |
 | `rules/` | 늘 느린 곳, 번레이트, 투표, 차단 탐지 규칙 | 늘 느린 곳, 수집 멈춤, 번레이트, 음소거 제안, 로그 오류, 주간 보고, 이슈 목록, 차단 탐지, 주간 차단 보고만 있음 |
@@ -42,7 +43,8 @@
 | `weekly/` | 주간 보고의 전환율과 p50 개선량 계산 | 있음 |
 | `blockreport/` | 실행 기록과 차단 목록으로 차단 기록 만들기, 기록 파일 읽기와 주간 차단 보고 계산 | 있음 |
 | `screen/` | 이슈 후보와 근거의 읽기 전용 HTTP 화면 | 있음 |
-| `metrics/` | Prometheus 즉시·범위 조회와 식 만들기 | 있음 |
+| `metrics/` | Prometheus 즉시·범위 조회, 식 만들기, 식이 읽는 지표 알아내기 | 있음 |
+| `replay/` | 옛·새 경보 규칙의 재생과 장애 기록 대조 | 있음 |
 | `internal/backend/` | 관측 백엔드의 읽기 전용 HTTP 조회 | 있음 |
 | `internal/otlp/` | OTLP JSON과 Tempo v2 trace 응답 해석 | 있음 |
 | `internal/sqlitedb/` | SQLite 파일 열기, 스키마 올리기, 읽기 전용 열기 | 있음 |
@@ -260,6 +262,56 @@ go run ./cmd/opsboard propose mute --alerts-db out/alerts.db --rules rules/mute.
 - 한 번 실행에 제안 하나. `<out-dir>/<ID>.json`으로 냄. 승인 전까지 알림은 계속 나감. 제출(ai-workkit/bot-runtime#29)과 실행(ai-workkit/bot-guard#26)은 아직 없음
 - 종료 코드: 0 실행 완료(제안이 없어도 0), 1 저장소 실패나 거부한 파라미터(`rejected`), 2 인자·규칙 파일 오류, `--data-scope customer`, 없는 지문이나 발생(`vote`), 4 실행 기록·결과·Score·제안 저장 실패
 - 계약은 `docs/design/v0.2.md`의 #9 절
+
+## 경보 규칙 되돌려 보기
+
+경보의 문턱이나 `for`를 바꾸거나 경보를 지우는 PR에서 씀. 옛 규칙과 새 규칙을 지난 지표에 다시 돌리고 장애 기록의 시작·끝과 맞춤. 읽고 보고만 하며 규칙 파일, 경보, 음소거를 바꾸지 않음.
+
+```sh
+go run ./cmd/opsboard alert-replay --prometheus http://127.0.0.1:20090 --old old-rules.yaml --new new-rules.yaml \
+  --incidents incidents.yaml --from 2026-12-01T00:00:00Z --to 2026-12-20T00:00:00Z \
+  --bot-version 0.1.0 --trigger human --data-scope internal [--interval 1m] [--out out/alert-replay.json]
+```
+
+`--old`, `--new`는 Prometheus 규칙 파일 그대로. `--incidents`는 사람이 적은 장애 기록
+
+```yaml
+schema: ops-board.incidents.v1
+incidents:
+  - id: slow-order
+    start: "2026-12-20T03:00:00Z"
+    end: "2026-12-20T03:30:00Z"
+    alerts: [HighErrorRate]      # 이 장애에 울려야 하는 경보. 하나라도 울리면 잡은 것
+    labels: {service: order}     # 울린 경보에 있어야 하는 라벨(규칙이 붙인 라벨 포함). 없으면 어느 것이든
+```
+
+| 장애의 `verdict` | 뜻 |
+|---|---|
+| `missed` | 장애 놓침. 옛 규칙은 울렸고 새 규칙은 안 울림 |
+| `late` | 늦어짐. `delay_seconds`가 늦어진 시간 |
+| `same`, `earlier` | 같은 때 울림, 새 규칙이 먼저 울림(`delay_seconds`가 음수) |
+| `caught`, `missed_both` | 새 규칙만 울림, 둘 다 안 울림 |
+| `undecided` | 확인 못 함. `reason`이 이유 |
+
+- `alerts`에는 경보마다 울린 횟수(`total`)와 그중 장애와 겹치지 않은 횟수(`outside_incident`), 줄어든 수(`fewer`, `fewer_outside_incident`)가 있음. 늘었으면 음수, 확인하지 못했으면 0이 아니라 `null`과 `reason`
+- 횟수는 시계열마다 울리기 시작한 수. Alertmanager가 묶거나 다시 보내는 알림의 수가 아님
+- 시작 전부터 울리던 경보는 장애가 시작될 때 울린 것으로 셈
+
+| `reason` | 뜻 |
+|---|---|
+| `no_time` | 장애의 시작이나 끝이 없음. 장애 밖 울림도 셀 수 없음 |
+| `out_of_range` | 장애가 `--from`~`--to` 밖에 걸침 |
+| `too_short` | 장애가 평가 간격보다 짧아 그 사이에 평가 시각이 없음 |
+| `no_data` | 판정에 필요한 지표가 없음. 보관 기간이 지났거나 수집이 끊김. 식의 범위, `offset`, `for`만큼 앞선 지표까지 있어야 함 |
+| `partial_data` | 안 울렸지만 식이 읽는 지표 가운데 없는 것이 있어 놓쳤다고 할 수 없음. 새로 만든 지표를 쓰는 규칙이 여기에 걸림 |
+
+- 식은 Prometheus가 `GET /api/v1/query_range`로 계산함. 규칙 파일의 식을 그대로 보내므로 `burn`과 달리 `--prometheus`에는 규칙 파일을 쓴 사람이 읽어도 되는 서버를 줌
+- 이 명령이 하는 계산은 `for`와 장애 시각의 대조뿐. 평가 시각은 `--from`부터 그룹의 `interval`(없으면 `--interval`)마다라 실제 울린 시각과 한 간격까지 다를 수 있음
+- 식이 읽는 지표는 `GET /api/v1/parse_query`로 알아냄. Prometheus 3부터 있는 실험 기능이고, 없는 서버에서는 결과를 내지 않고 종료 코드 1
+- `promtool test rules`를 쓰지 않는 이유: 입력을 손으로 적은 값으로만 받아 저장된 지표를 읽지 못하고, 결과가 울린 시각이 아니라 기대값과의 비교임. Prometheus 라이브러리(v0.317.0)는 `go.mod`에 모듈이 125개라 넣지 않음
+- 받지 않는 규칙(종료 코드 2): `keep_firing_for`, `limit`, `query_offset`처럼 재생하지 못하는 필드, 두 파일의 기록 규칙(`record`)이 다른 경우, 장애의 `labels`가 가리키는 라벨이 규칙에서 템플릿(`{{ }}`)인 경우. `@`로 시각을 고정하거나 기간을 식으로 적은 규칙은 종료 코드 1
+- 종료 코드: 0 판정 완료, 1 조회 실패(결과 없음), 2 인자·파일 오류, 3 확인하지 못한 것이 있음, 4 실행 기록·결과 저장 실패, 5 새로 놓친 장애가 있음(확인하지 못한 것이 함께 있어도 5)
+- 과거에 없던 장애를 놓치지 않는다는 뜻이 아님
 
 ## 이슈 제안
 
@@ -616,7 +668,7 @@ go run ./cmd/opsboard block-report --week 2026-W53 --records block-records.json 
 
 ## 실행 기록
 
-`burn`, `card`, `collect`, `collect-check`, `candidates`, `cache-cost`, `propose mute`, `propose issue`, `propose block`, `log-errors`, `report`, `block-report`, `block-records`는 실행마다 `record.Span`(bot-record e123192000be) 한 줄을 `--spans-out`(기본 `out/spans.jsonl`)에 붙임.
+`alert-replay`, `burn`, `card`, `collect`, `collect-check`, `candidates`, `cache-cost`, `propose mute`, `propose issue`, `propose block`, `log-errors`, `report`, `block-report`, `block-records`는 실행마다 `record.Span`(bot-record e123192000be) 한 줄을 `--spans-out`(기본 `out/spans.jsonl`)에 붙임.
 
 - 필수 인자: `--bot-version`, `--trigger`(`human`, `schedule`, `interject`, `bot`), `--data-scope`(`internal`, `customer`)
 - 순서: 인자·규칙 파일 확인 → 판정과 상태 반영 → span 검증과 `--spans-out` 열기 → 결과 쓰기 → 제안 문서를 `--out-dir`의 임시 파일로 준비(`propose mute`, `propose issue`, `propose block`) → span 저장 → 제안 문서 이름 바꾸기 → 알림을 내보냈거나 제안했다는 표시(`burn`, `collect-check`, `propose mute`, `propose block`)
@@ -634,15 +686,15 @@ go run ./cmd/opsboard block-report --week 2026-W53 --records block-records.json 
 |---|---|
 | `bot.id` | `ops-board` |
 | `bot.version`, `bot.trigger`, `bot.data_scope` | 인자 값 |
-| `bot.task_key` | `slow-candidates:<날짜>`, `cache-cost:<from>/<to>`, `collect:<to>`, `collect-check:<실행 시각의 정시>`, `burn:<실행 시각의 분>`, `card:<알림 지문>`, `propose-mute:<UTC 날짜>`, `propose-issue:<후보 지문>`, `log-errors:<ISO 주>`, `report:<ISO 주>`, `propose-block:<창 끝>`, `block-report:<ISO 주>`, `block-records:<실행 시각의 분>`. 다시 실행해도 같은 값 |
-| `bot.execution_status` | `success`, `undecidable`(종료 코드 3), `timeout`(`--timeout` 초과), `failure`(`collect-check`가 문제를 찾은 종료 코드 5, `propose mute`와 `propose block`이 파라미터를 거부했거나 `propose block`이 제안을 멈춘 종료 코드 1 포함) |
-| `bot.rule_id`, `bot.rule_version` | 규칙 파일(`rules/slow.yaml`, `rules/collect.yaml`, `rules/burn.yaml`, `rules/card.yaml`, `rules/mute.yaml`, `rules/logs.yaml`, `rules/issue-targets.yaml`, `rules/report.yaml`, `rules/block.yaml`, `rules/block-report.yaml`)의 `id`와 파일 해시. `collect`, `block-records`는 없음 |
+| `bot.task_key` | `slow-candidates:<날짜>`, `cache-cost:<from>/<to>`, `collect:<to>`, `collect-check:<실행 시각의 정시>`, `burn:<실행 시각의 분>`, `card:<알림 지문>`, `propose-mute:<UTC 날짜>`, `propose-issue:<후보 지문>`, `log-errors:<ISO 주>`, `report:<ISO 주>`, `propose-block:<창 끝>`, `alert-replay:<옛 규칙 파일 해시>/<새 규칙 파일 해시>`, `block-report:<ISO 주>`, `block-records:<실행 시각의 분>`. 다시 실행해도 같은 값 |
+| `bot.execution_status` | `success`, `undecidable`(종료 코드 3), `timeout`(`--timeout` 초과), `failure`(`collect-check`가 문제를 찾았거나 `alert-replay`가 새로 놓친 장애를 찾은 종료 코드 5, `propose mute`와 `propose block`이 파라미터를 거부했거나 `propose block`이 제안을 멈춘 종료 코드 1 포함) |
+| `bot.rule_id`, `bot.rule_version` | 규칙 파일(`rules/slow.yaml`, `rules/collect.yaml`, `rules/burn.yaml`, `rules/card.yaml`, `rules/mute.yaml`, `rules/logs.yaml`, `rules/issue-targets.yaml`, `rules/report.yaml`, `rules/block.yaml`, `rules/block-report.yaml`)의 `id`와 파일 해시. `alert-replay`, `collect`, `block-records`는 없음 |
 | `bot.output_ref` | 결과 JSON의 SHA-256. 결과를 내지 못하면 없음 |
 | `bot.latency_ms` | 실행 시간 |
-| `bot.ops_board.command` | `burn`, `card`, `collect`, `collect-check`, `candidates`, `cache-cost`, `propose-mute`, `propose-issue`, `propose-block`, `log-errors`, `report`, `block-report`, `block-records` |
+| `bot.ops_board.command` | `alert-replay`, `burn`, `card`, `collect`, `collect-check`, `candidates`, `cache-cost`, `propose-mute`, `propose-issue`, `propose-block`, `log-errors`, `report`, `block-report`, `block-records` |
 | `bot.proposed_action` | `propose`가 제안을 냈을 때만. 액션, 대상(`mute`는 `alert:<지문>`, `issue`는 저장소나 프로젝트, `block`은 차단 대상 대역), 규칙 id·버전·지문 |
 | `bot.on_behalf_of` | `propose issue`의 `--by` |
-| `bot.ops_board.<수>` | `candidates`: `candidates`, `new`, `returned`, `suppressed`, `issued`, `resolved`, `undecided`, `stopped`, `evidence_missing`. `cache-cost`: `prefixes`, `unmapped`, `evidence_missing`. `collect`: `files`, `documents`, `duplicate_documents`, `spans`, `accepted`, `rejected`, `export_rows`, `empty_windows`. `collect-check`: `problems`, `runs`, `received`, `notices`. `burn`: `slos`, `page`, `ticket`, `stopped`, `low_traffic`, `no_data`, `notices`, `muted`(`--alertmanager`가 없으면 0). `propose-mute`: `alerts`, `eligible`, `proposed`, `cooling_down`, `over_limit`, `rejected`. `propose-issue`: `proposed`. `propose-block`: `records`, `dropped`, `clients`, `targets`, `excluded`, `over_limit`, `cooling_down`, `waiting`, `proposed`, `rejected`, `stopped`(멈췄으면 1), `notices`. `card`: `items_ok`, `items_empty`, `items_failed`, `items_not_configured`. `log-errors`: `records`, `errors`, `templates`, `alerted`, `known`, `new`, `returned`, `over_limit`, `unparsed`. `report`: `new`, `returned`, `converted`, `deltas`, `pending`, `notices`, `scores`. `block-report`: `proposed`, `missing`, `unlinked`(짝을 모르는 제안), `approved`, `unapproved`, `apply_failed`, `readback_failed`, `readback_unknown`, `wrong_blocks`, `overdue`. `block-records`: `proposals`, `executions`, `readback_failed`, `unblocked`, `gateways`, `rules`. `rejected`는 집계에 넣지 못한 서버 span(시각 이상, 서비스·라우트·메서드 거부, 키 상한). 실패하면 없음 |
+| `bot.ops_board.<수>` | `candidates`: `candidates`, `new`, `returned`, `suppressed`, `issued`, `resolved`, `undecided`, `stopped`, `evidence_missing`. `cache-cost`: `prefixes`, `unmapped`, `evidence_missing`. `collect`: `files`, `documents`, `duplicate_documents`, `spans`, `accepted`, `rejected`, `export_rows`, `empty_windows`. `collect-check`: `problems`, `runs`, `received`, `notices`. `alert-replay`: `incidents`, `missed`, `late`, `undecided`, `alerts`, `alerts_undecided`. `burn`: `slos`, `page`, `ticket`, `stopped`, `low_traffic`, `no_data`, `notices`, `muted`(`--alertmanager`가 없으면 0). `propose-mute`: `alerts`, `eligible`, `proposed`, `cooling_down`, `over_limit`, `rejected`. `propose-issue`: `proposed`. `propose-block`: `records`, `dropped`, `clients`, `targets`, `excluded`, `over_limit`, `cooling_down`, `waiting`, `proposed`, `rejected`, `stopped`(멈췄으면 1), `notices`. `card`: `items_ok`, `items_empty`, `items_failed`, `items_not_configured`. `log-errors`: `records`, `errors`, `templates`, `alerted`, `known`, `new`, `returned`, `over_limit`, `unparsed`. `report`: `new`, `returned`, `converted`, `deltas`, `pending`, `notices`, `scores`. `block-report`: `proposed`, `missing`, `unlinked`(짝을 모르는 제안), `approved`, `unapproved`, `apply_failed`, `readback_failed`, `readback_unknown`, `wrong_blocks`, `overdue`. `block-records`: `proposals`, `executions`, `readback_failed`, `unblocked`, `gateways`, `rules`. `rejected`는 집계에 넣지 못한 서버 span(시각 이상, 서비스·라우트·메서드 거부, 키 상한). 실패하면 없음 |
 | `bot.ops_board.fingerprints` | 새로 나왔거나 되돌아온 후보의 지문. 최대 50개, 넘은 수는 `fingerprints_omitted` |
 
 - `evidence_missing`은 근거 `status`가 `ok`가 아닌 후보(접두사) 수. `--tempo`를 주지 않으면 전부
@@ -735,6 +787,9 @@ go test -race ./...
 - 7일 전 자료가 있는 상태의 `stopped`, 오류가 있는 SLO, 데모 밖 서비스의 지표 이름과 목표값은 확인하지 못함. `objective`, `min_requests`, 데모 SLO 두 개는 가정값
 - 0부터 시작하지 않는 오류 시계열은 `increase`가 첫 표본 앞의 증가를 세지 못함
 - `burn`은 SLO마다 조회 11번을 차례로 보냄. 부하가 큰 개발 기기의 로컬 스택에서 SLO 2개 실행이 18~28초였고 한 번은 조회 시간 상한(30초)에 걸려 종료 코드 1. 운영 Prometheus의 조회 시간은 재지 않음. 매분 실행 전에 확인 필요
+- `alert-replay`, `replay`: 합성 지표 6시간을 넣은 Prometheus 3.17.0의 응답을 받아 두고(`local/replay-fixture.sh`) 문턱을 높인 규칙은 `missed`, `for`를 늘린 규칙은 `late` 540초, 잡음만 줄인 규칙은 놓침 0, 보관 기간 전의 장애는 `undecided`임을 `go test -race`로 확인함. 지표가 끊긴 구간, 없는 지표, 11,000점을 넘는 기간은 가짜 엔진으로 확인함
+- 공개 장애 자료(RCAEval)와 운영 지표·장애 기록으로는 재지 않음. 규칙이 많은 파일과 긴 기간의 조회 시간, Prometheus 2와 Thanos·Mimir 같은 호환 서버도 확인하지 못함
+- `absent()`처럼 지표가 없어야 울리는 규칙은 지표가 끊긴 것과 가르지 못해 울림 수가 `null`이 됨. 경보의 `labels`만 바뀐 것(심각도)은 비교하지 않음
 - `card`: 가짜 Prometheus와 Tempo로 다섯 항목, 항목별 조회 실패, 빈 결과, 대표 trace 순서, 다른 배포의 ReplicaSet·파드 제외, 설정한 두 곳 밖의 호출 0회를 `go test -race`로 확인함
 - 로컬 스택에서 데모 부하 180초 뒤 `burn`의 지문으로 `card`를 실행해 `series`, `traces`는 `ok`, `compare`, `deploys`, `pods`는 `empty`임을 확인함. Tempo를 멈추고 다시 실행하면 `traces`만 `failed`(`connect`)
 - `card`의 `deploys`, `pods`는 kube-state-metrics가 붙은 환경에서 확인하지 못함. 이름과 라벨은 v2.21.0 문서 기준이고 `rules/card.yaml`의 값과 데모 대상은 가정값

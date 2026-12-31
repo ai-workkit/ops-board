@@ -78,7 +78,7 @@ func TestSpanOptional(t *testing.T) {
 	if _, ok := s["bot.output_ref"]; err != nil || ok {
 		t.Fatalf("s = %v, err = %v", s, err)
 	}
-	for _, command := range []string{"collect", "block-records"} {
+	for _, command := range []string{"collect", "alert-replay", "block-records"} {
 		r = valid()
 		r.Command, r.RuleID, r.RuleVersion = command, "", ""
 		r.Counts = map[string]int64{}

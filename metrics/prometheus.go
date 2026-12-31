@@ -1,4 +1,4 @@
-// Package metrics는 Prometheus HTTP API를 조회한다. 식은 코드가 만든다.
+// Package metrics는 Prometheus HTTP API를 조회한다. 식은 코드가 만들고, 규칙 파일의 식을 보내는 것은 replay뿐이다.
 // 계약은 docs/design/v0.2.md의 #8 「조회」 절에 있다.
 package metrics
 

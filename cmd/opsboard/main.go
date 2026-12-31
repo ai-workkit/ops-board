@@ -21,6 +21,10 @@ const (
 )
 
 const usage = `사용법:
+  opsboard alert-replay --prometheus <URL> --old <규칙 파일> --new <규칙 파일> --incidents <파일> --from <RFC3339> --to <RFC3339>
+      [--interval 1m] [--out <파일>] [--timeout 10m]
+      --bot-version <값> --trigger <human|schedule|interject|bot> --data-scope <internal|customer> [--spans-out out/spans.jsonl]
+    (토큰은 환경 변수 OPSBOARD_PROMETHEUS_TOKEN)
   opsboard block-records --runs <디렉터리> [--gateway <이름>=<차단 목록 파일>]... [--out <파일>] [--timeout 10m]
       --bot-version <값> --trigger <human|schedule|interject|bot> --data-scope <internal|customer> [--spans-out out/spans.jsonl]
   opsboard block-report --week <2006-W01> --records <파일> --alerts-db <파일> --rules <파일> [--proposals <폴더>] [--out <파일>] [--timeout 10m]
@@ -79,6 +83,8 @@ func main() {
 func run(ctx context.Context, args []string, e env) int {
 	if len(args) > 0 {
 		switch args[0] {
+		case "alert-replay":
+			return alertReplay(ctx, args[1:], e)
 		case "block-records":
 			return blockRecords(ctx, args[1:], e)
 		case "block-report":

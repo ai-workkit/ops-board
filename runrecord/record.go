@@ -31,6 +31,7 @@ const maxFingerprints = 50
 
 // 명령마다 success와 undecidable에 있어야 하는 Counts의 키. 그 밖의 키는 오류다.
 var countKeys = map[string][]string{
+	"alert-replay":  {"incidents", "missed", "late", "undecided", "alerts", "alerts_undecided"},
 	"block-records": {"proposals", "executions", "readback_failed", "unblocked", "gateways", "rules"},
 	"block-report": {"proposed", "missing", "unlinked", "approved", "unapproved", "apply_failed", "readback_failed",
 		"readback_unknown", "wrong_blocks", "overdue"},
@@ -48,16 +49,16 @@ var countKeys = map[string][]string{
 	"report":        {"new", "returned", "converted", "deltas", "pending", "notices", "scores"},
 }
 
-// withoutRule은 규칙 파일을 쓰지 않는 명령이다.
-var withoutRule = []string{"block-records", "collect"}
+// withoutRule은 이 저장소의 규칙 파일을 쓰지 않는 명령이다.
+var withoutRule = []string{"alert-replay", "block-records", "collect"}
 
 // Run은 실행 한 번의 사실이다.
 type Run struct {
 	BotVersion, Trigger, DataScope string
-	Command                        string // block-records, block-report, burn, card, candidates, cache-cost, collect, collect-check, log-errors, propose-block, propose-issue, propose-mute, report
+	Command                        string // alert-replay, block-records, block-report, burn, card, candidates, cache-cost, collect, collect-check, log-errors, propose-block, propose-issue, propose-mute, report
 	TaskKey                        string
 	Status                         string // success, failure, timeout, undecidable
-	RuleID, RuleVersion            string // 규칙을 쓰지 않는 block-records와 collect는 비움
+	RuleID, RuleVersion            string // 규칙을 쓰지 않는 alert-replay, block-records, collect는 비움
 	OutputRef                      string // sha256:<결과 JSON의 해시>. 결과가 없으면 비움
 	Latency                        time.Duration
 	Counts                         map[string]int64
