@@ -252,7 +252,7 @@ func TestOpenUpgradesSchema1(t *testing.T) {
 	}
 	defer func() { _ = s.Close() }()
 	var version int
-	if err := s.db.QueryRowContext(t.Context(), "PRAGMA user_version").Scan(&version); err != nil || version != 3 {
+	if err := s.db.QueryRowContext(t.Context(), "PRAGMA user_version").Scan(&version); err != nil || version != 4 {
 		t.Fatalf("%d %v", version, err)
 	}
 	if _, err := s.Vote(t.Context(), Vote{fp, 1, "person:a", VoteNeeded}, at); err != nil {
@@ -282,7 +282,7 @@ func TestOpenUpgradesSchema2(t *testing.T) {
 	}
 	defer func() { _ = s.Close() }()
 	var version int
-	if err := s.db.QueryRowContext(t.Context(), "PRAGMA user_version").Scan(&version); err != nil || version != 3 {
+	if err := s.db.QueryRowContext(t.Context(), "PRAGMA user_version").Scan(&version); err != nil || version != 4 {
 		t.Fatalf("%d %v", version, err)
 	}
 	if got, err := s.LastProposed(t.Context()); err != nil || got["f"] != "2026-12-22" {

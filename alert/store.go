@@ -22,11 +22,14 @@ var schemaV2SQL string
 //go:embed schema_v3.sql
 var schemaV3SQL string
 
+//go:embed schema_v4.sql
+var schemaV4SQL string
+
 // Store는 알림 SQLite 파일 하나다.
 type Store struct{ db *sql.DB }
 
 // steps의 위치 i는 user_version i를 i+1로 올린다.
-var steps = []string{schemaSQL, schemaV2SQL, schemaV3SQL}
+var steps = []string{schemaSQL, schemaV2SQL, schemaV3SQL, schemaV4SQL}
 
 // Open은 파일이 없으면 만든다.
 func Open(ctx context.Context, path string) (*Store, error) {
@@ -34,9 +37,15 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	return opened(db, err)
 }
 
-// OpenReadOnly는 있는 파일을 읽기 전용으로 연다. 스키마 버전이 다르면 ErrSchema다.
+// readable은 읽기 전용으로 열 수 있는 가장 낮은 user_version이다. 4단계는 Claim과 Claimed만 쓰는 열을 더한다.
+const readable = 3
+
+// OpenReadOnly는 있는 파일을 읽기 전용으로 연다. 스키마 버전이 readable보다 낮거나 이 코드보다 높으면 ErrSchema다.
 func OpenReadOnly(ctx context.Context, path string) (*Store, error) {
 	db, err := sqlitedb.OpenReadOnly(ctx, path, len(steps))
+	for v := len(steps) - 1; v >= readable && errors.Is(err, sqlitedb.ErrSchema); v-- {
+		db, err = sqlitedb.OpenReadOnly(ctx, path, v)
+	}
 	return opened(db, err)
 }
 
@@ -143,23 +152,30 @@ const noticeKind = `CASE
 
 // Due는 열린 발생 가운데 지금 심각도 이상으로 내보낸 기록이 없는 것이다.
 func (s *Store) Due(ctx context.Context, ruleID string) ([]Notice, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT `+occurrenceColumns+`, `+noticeKind+`
+	return s.notices(ctx, `SELECT `+occurrenceColumns+`, o.severity, `+noticeKind+`
 		FROM occurrence o
 		WHERE o.rule_id = ? AND o.resolved_at IS NULL AND NOT EXISTS (
 			SELECT 1 FROM notice n WHERE n.fingerprint = o.fingerprint AND n.number = o.number
 				AND (n.severity = o.severity OR n.severity = 'page'))
 		ORDER BY o.fingerprint`, ruleID)
+}
+
+// notices는 occurrenceColumns와 그 뒤의 알림 심각도, 종류를 읽는다.
+func (s *Store) notices(ctx context.Context, query string, arg any) ([]Notice, error) {
+	rows, err := s.db.QueryContext(ctx, query, arg)
 	if err != nil {
 		return nil, fmt.Errorf("alert: 내보낼 알림 읽기: %w", err)
 	}
 	defer func() { _ = rows.Close() }()
 	var out []Notice
 	for rows.Next() {
+		var severity Severity
 		var kind string
-		o, err := scanOccurrence(rows, &kind)
+		o, err := scanOccurrence(rows, &severity, &kind)
 		if err != nil {
 			return nil, fmt.Errorf("alert: 내보낼 알림 읽기: %w", err)
 		}
+		o.Severity = severity
 		out = append(out, Notice{ID: noticeID(o), Occurrence: o, Kind: kind})
 	}
 	if err := rows.Err(); err != nil {
@@ -176,7 +192,7 @@ func (s *Store) MarkNotified(ctx context.Context, ids []string, now time.Time) e
 	}
 	defer func() { _ = tx.Rollback() }()
 	for _, id := range ids {
-		if err := markNotified(ctx, tx, id, now.Unix()); err != nil {
+		if err := markNotified(ctx, tx, id, nil, now.Unix()); err != nil {
 			return err
 		}
 	}
@@ -186,28 +202,36 @@ func (s *Store) MarkNotified(ctx context.Context, ids []string, now time.Time) e
 	return nil
 }
 
-func markNotified(ctx context.Context, tx *sql.Tx, id string, now int64) error {
+func parseNoticeID(id string) (fingerprint string, number int, severity Severity, err error) {
 	parts := strings.Split(id, "-")
 	if len(parts) != 3 || (Severity(parts[2]) != Ticket && Severity(parts[2]) != Page) {
-		return fmt.Errorf("%w: %q", ErrBadNotice, id)
+		return "", 0, "", fmt.Errorf("%w: %q", ErrBadNotice, id)
 	}
-	number, err := strconv.Atoi(parts[1])
+	if number, err = strconv.Atoi(parts[1]); err != nil {
+		return "", 0, "", fmt.Errorf("%w: %q", ErrBadNotice, id)
+	}
+	return parts[0], number, Severity(parts[2]), nil
+}
+
+// markNotified의 runID는 실행 id 문자열이거나 nil이다.
+func markNotified(ctx context.Context, tx *sql.Tx, id string, runID any, now int64) error {
+	fingerprint, number, severity, err := parseNoticeID(id)
 	if err != nil {
-		return fmt.Errorf("%w: %q", ErrBadNotice, id)
+		return err
 	}
 	// 지금 심각도가 아니라 id의 심각도로 종류를 정한다.
 	var kind string
 	err = tx.QueryRowContext(ctx, `SELECT `+noticeKind+`
 		FROM (SELECT fingerprint, number, ? AS severity FROM occurrence WHERE fingerprint = ? AND number = ?) o`,
-		parts[2], parts[0], number).Scan(&kind)
+		severity, fingerprint, number).Scan(&kind)
 	if errors.Is(err, sql.ErrNoRows) {
 		return fmt.Errorf("%w: %q", ErrBadNotice, id)
 	}
 	if err != nil {
 		return fmt.Errorf("alert: 발생 읽기: %w", err)
 	}
-	if _, err := tx.ExecContext(ctx, `INSERT INTO notice (fingerprint, number, severity, kind, notified_at)
-		VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, parts[0], number, parts[2], kind, now); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO notice (fingerprint, number, severity, kind, notified_at, run_id)
+		VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`, fingerprint, number, severity, kind, now, runID); err != nil {
 		return fmt.Errorf("alert: 알림 기록: %w", err)
 	}
 	return nil

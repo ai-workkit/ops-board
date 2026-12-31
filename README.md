@@ -34,7 +34,7 @@
 | `export/` | 닫힌 시간 창의 JSON Lines 내보내기(`ops-board.endpoint_window.v1`) | 있음 |
 | `rules/` | 늘 느린 곳, 번레이트, 투표, 차단 탐지 규칙 | 늘 느린 곳, 수집 멈춤, 번레이트, 음소거 제안, 로그 오류, 주간 보고, 이슈 목록, 차단 탐지, 주간 차단 보고만 있음 |
 | `candidate/` | 후보 지문과 상태의 SQLite 저장 | 있음 |
-| `alert/` | 알림 지문, 발생, 내보낸 기록, 투표, 음소거 기록의 SQLite 저장 | 있음 |
+| `alert/` | 알림 지문, 발생, 내보낸 기록(낸 실행의 id 포함), 투표, 음소거 기록의 SQLite 저장 | 있음 |
 | `card/` | 알림 하나의 초동 카드(증거 다섯 항목) | 있음 |
 | `score/` | 사람의 반응을 Score JSON Lines로 저장 | 있음 |
 | `proposal/` | 승인받을 액션 제안 문서와 파일 제출 | `mute_alert`, `create_issue`, `block_ip` |
@@ -322,7 +322,7 @@ go run ./cmd/opsboard serve --addr 127.0.0.1:20081 --db out/sketch.db --state-db
 - `--addr`의 호스트는 `127.0.0.1`만 받음. `localhost`, `[::1]`, `0.0.0.0`은 종료 코드 2
 - 인증이 없어 같은 기기의 다른 계정도 열 수 있음. 여러 사람이 쓰는 기기에서는 켜지 않음
 - `GET`, `HEAD`만 받고, `Host`가 `--addr`과 다르면 403. 스크립트, 외부 글꼴, 외부 이미지가 없음
-- 저장소는 요청마다 읽기 전용으로 열고 닫음. 파일을 만들거나 스키마를 올리지 않음. 옛 스키마의 파일은 쓰는 명령을 한 번 돌려야 읽힘
+- 저장소는 요청마다 읽기 전용으로 열고 닫음. 파일을 만들거나 스키마를 올리지 않음. 옛 스키마의 파일은 쓰는 명령을 한 번 돌려야 읽힘(알림 저장소는 한 단계 앞인 3단계도 읽음)
 - WAL 파일이라 읽을 때 DB 옆에 `-shm`, `-wal`이 생길 수 있고, 없으면 디렉터리에 쓸 수 있어야 함
 - 근거는 `--candidates` 파일에서 지문이 같은 후보의 것. 파일이나 지문이 없으면 「근거 없음」
 - 제안 링크는 `<--proposal-base>?candidate=<지문>`. `https` 주소나 `http://127.0.0.1`만 받음. 주지 않으면 `propose issue` 명령을 글로 보임. 링크를 받는 쪽은 아직 없음
@@ -576,7 +576,7 @@ go run ./cmd/opsboard block-report --week 2026-W53 --records block-records.json 
   --rules rules/block-report.yaml --proposals out/proposals --bot-version 0.1.0 --trigger human --data-scope internal [--out out/block-report.json]
 ```
 
-- 낸 제안은 `propose block`이 남긴 `--alerts-db`에서 읽음. 읽기 전용으로 열며, 없는 파일, 빈 파일, 스키마 버전이 다른 파일은 실패(종료 코드 1)
+- 낸 제안은 `propose block`이 남긴 `--alerts-db`에서 읽음. 읽기 전용으로 열며, 없는 파일, 빈 파일, 읽을 수 없는 스키마 버전의 파일은 실패(종료 코드 1)
 - `--records`의 한 객체에 같은 키가 두 번 있으면 실패
 - 온톨로지는 제안에 새 ID(`p-…`)를 붙임. `--proposals`(`propose block`의 `--out-dir`)를 주면 제안 문서의 대상과 이유로 기록과 짝을 찾음
   - `missing_in_records`: 기록에 없는 것이 확실한 제안
@@ -761,3 +761,4 @@ go test -race ./...
 - 운영에서 아직 이어지지 않는 곳: 차단 제안의 근거 `alert:<지문>`과 `alert:<지문>/<발생 번호>`를 온톨로지에 넣는 수집기가 없음. `e2e`는 두 객체를 직접 넣음. 넣지 않으면 온톨로지가 볼 수 없는 객체라며 제안을 400으로 거부함
 - bot-approval의 사건은 OTLP로만 나옴. `e2e`는 가짜 수집기로 받아 파일로 적음. 운영에서 `--runs`에 쌓는 일은 없음
 - `block-report`: 고정 기록 파일과 합성 제안으로 골든 출력, 서울 시간대의 주 경계, 만료 경계, 승인·실행 분류, 낡거나 빠진 기록의 거부, 중복 키와 알림 저장소가 아닌 파일의 거부를 `go test -race`로 확인함. 실제 적용 기록으로 만든 보고는 제출(ai-workkit/bot-runtime#29)과 실제 게이트웨이(#18)가 없어 하지 못함
+- 알림 저장소의 `Claim`, `Claimed`: 같은 실행의 다시 시도, 두 실행의 겹침, 3단계 파일 올리기와 읽기를 `go test -race`로 확인함. 이 둘을 부르는 쪽(ai-workkit/bot-runtime#39)은 아직 잇지 않음
