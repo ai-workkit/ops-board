@@ -16,7 +16,7 @@ import (
 // mute_alert 액션 정의의 버전과 상한이다. testdata의 사본과 테스트가 대조한다.
 const (
 	ActionMute        = "mute_alert"
-	ActionMuteVersion = "41ebe215fcd35f36" // ontology 커밋 bad483e의 파일 SHA-256 앞 16자
+	ActionMuteVersion = "d0fba6d3dcb440c4" // ontology 커밋 abe3c89의 파일 SHA-256 앞 16자
 
 	maxMuteSeconds  = 604800
 	maxMatchers     = 16
