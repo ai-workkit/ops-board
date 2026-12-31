@@ -31,6 +31,8 @@ var (
 
 	// ProposalID는 제안 ID의 형식이다. 온톨로지가 접수하며 붙이는 p-<16진 32자>이거나 제안 문서의 ID다.
 	ProposalID = regexp.MustCompile(`^(p-[0-9a-f]{32}|[0-9a-f]{64})$`)
+	ontologyID = regexp.MustCompile(`^p-`)
+	contentSHA = regexp.MustCompile(`^[0-9a-f]{64}$`)
 	// gatewayName은 rules.GatewayName과 같은 형식이다. 이 패키지는 rules를 import하지 않는다.
 	gatewayName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,62}$`)
 )
@@ -49,6 +51,8 @@ type Proposal struct {
 	ApprovedAt   []time.Time // 이른 순
 	Execution    *Execution  // 실행하지 않았으면 nil
 	WrongBlockAt *time.Time  // 오차단으로 해제한 시각. 없으면 nil
+	// ContentSHA256은 대상과 이유의 해시다. ID가 제안 문서의 것이거나 이 필드가 없던 때의 기록이면 빈 문자열.
+	ContentSHA256 string
 }
 
 // Execution은 실행 한 번이다.
@@ -210,7 +214,7 @@ func parseRecords(data []byte) (out Records, err error) {
 }
 
 func parseProposal(data []byte) (p Proposal, err error) {
-	m, err := object(data, "id", "submitted_at", "approved_at", "execution", "wrong_block_at")
+	m, err := object(data, "id", "submitted_at", "approved_at", "execution", "wrong_block_at", "content_sha256")
 	if err != nil {
 		return p, err
 	}
@@ -245,8 +249,18 @@ func parseProposal(data []byte) (p Proposal, err error) {
 		}
 		p.Execution = &e
 	}
-	p.WrongBlockAt, err = nullable[time.Time](m, "wrong_block_at")
-	return p, err
+	if p.WrongBlockAt, err = nullable[time.Time](m, "wrong_block_at"); err != nil {
+		return p, err
+	}
+	if _, ok := m["content_sha256"]; ok {
+		if p.ContentSHA256, err = value[string](m, "content_sha256"); err != nil {
+			return p, err
+		}
+		if !contentSHA.MatchString(p.ContentSHA256) {
+			return p, errors.New("content_sha256이 64자리 소문자 16진수가 아님")
+		}
+	}
+	return p, nil
 }
 
 func parseExecution(data []byte) (e Execution, err error) {

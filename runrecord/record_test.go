@@ -376,7 +376,7 @@ func TestSpanProposeBlock(t *testing.T) {
 func TestSpanBlockReport(t *testing.T) {
 	r := valid()
 	r.Command, r.TaskKey = "block-report", "block-report:2026-W53"
-	r.Counts = map[string]int64{"proposed": 1, "missing": 0, "approved": 1, "unapproved": 0, "apply_failed": 0,
+	r.Counts = map[string]int64{"proposed": 1, "missing": 0, "unlinked": 0, "approved": 1, "unapproved": 0, "apply_failed": 0,
 		"readback_failed": 0, "readback_unknown": 0, "wrong_blocks": 0, "overdue": 1}
 	s, err := Span(r)
 	if err != nil || s["bot.ops_board.overdue"] != int64(1) {

@@ -72,6 +72,7 @@ type execution struct {
 
 type history struct {
 	submitted time.Time
+	content   string               // 온톨로지가 ID를 붙인 제안의 대상과 이유의 해시
 	approved  map[string]time.Time // 승인자별 첫 승인. 세는 데만 쓰고 내지 않는다
 	execution *execution
 }
@@ -150,7 +151,7 @@ func (r *Runs) add(line []byte) error {
 	case bot == guardBot:
 		return r.addExecution(run)
 	}
-	return r.addApproval(run)
+	return r.addApproval(run, ContentSHA256(action.Target, action.Reason))
 }
 
 func text(run record.Run, key string) string {
@@ -170,7 +171,7 @@ func (r *Runs) history(id string) (*history, error) {
 	return h, nil
 }
 
-func (r *Runs) addApproval(run record.Run) error {
+func (r *Runs) addApproval(run record.Run, content string) error {
 	h, err := r.history(text(run, record.TaskKey))
 	if err != nil {
 		return err
@@ -181,6 +182,9 @@ func (r *Runs) addApproval(run record.Run) error {
 			return errors.New("한 제안의 제출이 둘")
 		}
 		h.submitted = run.End
+		if ontologyID.MatchString(text(run, record.TaskKey)) {
+			h.content = content
+		}
 	case "approval":
 		by := text(run, record.ApprovedBy)
 		if by == "" {
@@ -240,7 +244,8 @@ func (r *Runs) Proposals() ([]Proposal, error) {
 		if h.submitted.IsZero() {
 			return nil, fmt.Errorf("%w: 제안 %s의 제출 기록이 없음", ErrBadRuns, id)
 		}
-		p := Proposal{ID: id, SubmittedAt: h.submitted, ApprovedAt: slices.SortedFunc(maps.Values(h.approved), time.Time.Compare)}
+		p := Proposal{ID: id, SubmittedAt: h.submitted, ApprovedAt: slices.SortedFunc(maps.Values(h.approved), time.Time.Compare),
+			ContentSHA256: h.content}
 		if h.execution != nil {
 			p.Execution = &h.execution.Execution
 		}

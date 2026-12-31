@@ -24,6 +24,7 @@ type jsonProposal struct {
 	ApprovedAt   []string       `json:"approved_at"`
 	Execution    *jsonExecution `json:"execution"`
 	WrongBlockAt *string        `json:"wrong_block_at"`
+	Content      string         `json:"content_sha256,omitempty"`
 }
 
 type jsonExecution struct {
@@ -56,7 +57,8 @@ func optional(t *time.Time) *string {
 func (r Records) Encode() ([]byte, error) {
 	out := jsonRecords{Schema: recordsSchema, AsOf: stamp(r.AsOf), Proposals: []jsonProposal{}, Gateways: []jsonGateway{}}
 	for _, p := range slices.SortedFunc(slices.Values(r.Proposals), func(a, b Proposal) int { return cmp.Compare(a.ID, b.ID) }) {
-		row := jsonProposal{ID: p.ID, SubmittedAt: stamp(p.SubmittedAt), ApprovedAt: []string{}, WrongBlockAt: optional(p.WrongBlockAt)}
+		row := jsonProposal{ID: p.ID, SubmittedAt: stamp(p.SubmittedAt), ApprovedAt: []string{}, WrongBlockAt: optional(p.WrongBlockAt),
+			Content: p.ContentSHA256}
 		for _, at := range p.ApprovedAt {
 			row.ApprovedAt = append(row.ApprovedAt, stamp(at))
 		}

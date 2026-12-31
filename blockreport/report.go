@@ -22,14 +22,17 @@ type Input struct {
 	From, To, Now time.Time // 보고 주 [From, To)와 지금
 	ExpiryGrace   time.Duration
 	Proposed      []alert.BlockProposal // 그 주의 것
+	Contents      map[string]string     // 제안 문서의 ID마다 ContentSHA256. 문서가 없는 제안은 넣지 않는다
 	Records       Records
 }
 
 // Report는 ops-board.block_report.v1에서 schema, week, rule을 뺀 것이다.
 type Report struct {
-	AsOf             string    `json:"as_of"`
-	Proposed         int       `json:"proposed"`
-	MissingInRecords []string  `json:"missing_in_records"` // 기록 파일에 없는 제안 ID
+	AsOf             string   `json:"as_of"`
+	Proposed         int      `json:"proposed"`
+	MissingInRecords []string `json:"missing_in_records"` // 기록 파일에 없는 제안 문서의 ID
+	// UnknownInRecords는 기록과 짝을 찾지 못해 빠졌는지 모르는 제안 문서의 ID다.
+	UnknownInRecords []string  `json:"unknown_in_records,omitempty"`
 	Approval         Approval  `json:"approval"`
 	Execution        Outcomes  `json:"execution"`
 	WrongBlocks      int       `json:"wrong_blocks"`
@@ -66,21 +69,14 @@ func Build(in Input) (Report, error) {
 	if err := check(in); err != nil {
 		return Report{}, fmt.Errorf("%w: %w", ErrBadRecords, err)
 	}
-	r := Report{AsOf: stamp(in.Records.AsOf), Proposed: len(in.Proposed), MissingInRecords: []string{},
-		Overdue: overdue(in.Records.Gateways, in.ExpiryGrace)}
-	recorded := map[string]bool{}
+	r := Report{AsOf: stamp(in.Records.AsOf), Proposed: len(in.Proposed), Overdue: overdue(in.Records.Gateways, in.ExpiryGrace)}
+	r.MissingInRecords, r.UnknownInRecords = unrecorded(in)
 	for _, p := range in.Records.Proposals {
-		recorded[p.ID] = true
 		if e := p.Execution; e != nil && inWeek(in, e.StartedAt) {
 			r.Execution.add(*e)
 		}
 		if at := p.WrongBlockAt; at != nil && inWeek(in, *at) {
 			r.WrongBlocks++
-		}
-	}
-	for _, p := range in.Proposed {
-		if !recorded[p.ID] {
-			r.MissingInRecords = append(r.MissingInRecords, p.ID)
 		}
 	}
 	r.Approval = approval(in)

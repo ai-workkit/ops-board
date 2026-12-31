@@ -562,7 +562,7 @@ go run ./cmd/opsboard block-records --runs out/runs --gateway local-envoy=blockl
 - `--runs`: 디렉터리의 `*.jsonl` 전부. bot-approval의 `proposed`, `approval` 사건에서 제출과 승인 시각을, bot-guard의 `exec run`, `reconcile` 출력에서 실행을 읽음. 다른 봇, `block_ip`가 아닌 액션, 거부, 만료 정리 줄은 건너뜀
 - 미확인으로 남은 실행은 `reconcile`이 다시 낸 확정 기록으로 바뀜. 줄과 파일의 순서는 결과를 바꾸지 않음
 - `--gateway <이름>=<파일>`: 게이트웨이마다 한 번. 이름은 `rules/block.yaml`의 `gateway`와 같아야 함
-- 승인자, 이유는 내지 않음. 승인자는 같은 사람의 승인을 한 번만 세는 데만 씀
+- 승인자, 이유는 내지 않음. 이유는 대상과 합친 해시(`content_sha256`)로만 남김. 승인자는 같은 사람의 승인을 한 번만 세는 데만 씀
 - 실패(종료 코드 1, 파일을 만들지 않음): 깨진 줄, 모르는 상태·이유 코드, 제출 기록이 없는 승인이나 실행, 한 제안의 실행이 둘, 두 봇의 줄이 하나도 없음
 - `wrong_block_at`은 언제나 `null`. `unblock_ip`의 실행 기록에 사유(`cause`)가 없음. 해제가 있으면 stderr와 span의 `unblocked`에 수를 냄
 - bot-approval은 지금 사건을 OTel로만 보냄. 파일로 남기는 쪽이 있어야 실제 기록을 만들 수 있음
@@ -573,11 +573,15 @@ go run ./cmd/opsboard block-records --runs out/runs --gateway local-envoy=blockl
 
 ```sh
 go run ./cmd/opsboard block-report --week 2026-W53 --records block-records.json --alerts-db out/alerts.db \
-  --rules rules/block-report.yaml --bot-version 0.1.0 --trigger human --data-scope internal [--out out/block-report.json]
+  --rules rules/block-report.yaml --proposals out/proposals --bot-version 0.1.0 --trigger human --data-scope internal [--out out/block-report.json]
 ```
 
 - 낸 제안은 `propose block`이 남긴 `--alerts-db`에서 읽음. 읽기 전용으로 열며, 없는 파일, 빈 파일, 스키마 버전이 다른 파일은 실패(종료 코드 1)
 - `--records`의 한 객체에 같은 키가 두 번 있으면 실패
+- 온톨로지는 제안에 새 ID(`p-…`)를 붙임. `--proposals`(`propose block`의 `--out-dir`)를 주면 제안 문서의 대상과 이유로 기록과 짝을 찾음
+  - `missing_in_records`: 기록에 없는 것이 확실한 제안
+  - `unknown_in_records`: 짝을 몰라 빠졌는지 가르지 못한 제안. 없으면 필드를 내지 않음. `--proposals`를 주지 않았거나 문서가 지워졌거나, 해시가 없는 옛 기록 파일일 때 생김
+  - 문서의 ID, 액션, 대역이 알림 저장소와 다르면 실패(종료 코드 1)
 - 승인, 실행, 게이트웨이 규칙은 `--records` 파일에서 받음. 이 파일은 「차단 기록」의 `block-records`가 만듦
 - 시간대와 만료 뒤 봐주는 시간(`expiry_grace`)은 `rules/block-report.yaml`. 사람이 PR로 바꿈
 
@@ -595,13 +599,14 @@ go run ./cmd/opsboard block-report --week 2026-W53 --records block-records.json 
 |---|---|
 | `as_of` | 기록을 만든 시각. 보고 주의 끝 이상, 지금 이하 |
 | `id` | 온톨로지가 접수하며 붙인 `p-<16진 32자>`. 제안 문서의 ID(64자리 16진수)도 받음 |
+| `content_sha256` | 대상과 이유의 SHA-256. `id`가 `p-…`인 제안에만 있고 빠져도 됨 |
 | `approved_at` | 승인 시각 목록. 없으면 `[]`. 승인자는 받지 않음 |
 | `execution` | 실행하지 않았으면 `null`. `result`는 `applied`, `failed`. `readback_ok`는 확인하지 않았으면 `null` |
 | `wrong_block_at` | 오차단으로 해제 사유가 정해진 시각. 없으면 `null` |
 | `gateways` | 게이트웨이마다 한 번. `observed_at`은 보고 주의 끝 이상, `as_of` 이하. 보고 주의 제안이 쓴 게이트웨이는 모두 있어야 함 |
 | `rules` | 관리하는 규칙 전부. 사람이 따로 둔 영구 차단은 넣지 않음. 만료가 없으면 `expires_at`이 `null` |
 
-- 모든 필드가 있어야 함. 모르는 필드, 빠진 필드, 16MiB를 넘는 파일은 거부함
+- `content_sha256` 말고는 모든 필드가 있어야 함. 모르는 필드, 빠진 필드, 16MiB를 넘는 파일은 거부함
 - 오차단 수(`wrong_blocks`)는 하한임. 사람이 만료 전에 해제하며 이유를 적은 것만 잡힘. 만료로 끝난 잘못된 차단은 세지 못함
 - 승인은 두 번째 승인 시각의 주에 셈. 30분 안에 승인이 둘이 되지 않은 것은 제출한 주의 `unapproved`
 - `execution`은 `readback_failed`, `apply_failed`, `readback_unknown`, `applied` 순으로 하나에만 셈. 확인하지 않은 적용은 성공이 아님
@@ -637,7 +642,7 @@ go run ./cmd/opsboard block-report --week 2026-W53 --records block-records.json 
 | `bot.ops_board.command` | `burn`, `card`, `collect`, `collect-check`, `candidates`, `cache-cost`, `propose-mute`, `propose-issue`, `propose-block`, `log-errors`, `report`, `block-report`, `block-records` |
 | `bot.proposed_action` | `propose`가 제안을 냈을 때만. 액션, 대상(`mute`는 `alert:<지문>`, `issue`는 저장소나 프로젝트, `block`은 차단 대상 대역), 규칙 id·버전·지문 |
 | `bot.on_behalf_of` | `propose issue`의 `--by` |
-| `bot.ops_board.<수>` | `candidates`: `candidates`, `new`, `returned`, `suppressed`, `issued`, `resolved`, `undecided`, `stopped`, `evidence_missing`. `cache-cost`: `prefixes`, `unmapped`, `evidence_missing`. `collect`: `files`, `documents`, `duplicate_documents`, `spans`, `accepted`, `rejected`, `export_rows`, `empty_windows`. `collect-check`: `problems`, `runs`, `received`, `notices`. `burn`: `slos`, `page`, `ticket`, `stopped`, `low_traffic`, `no_data`, `notices`, `muted`(`--alertmanager`가 없으면 0). `propose-mute`: `alerts`, `eligible`, `proposed`, `cooling_down`, `over_limit`, `rejected`. `propose-issue`: `proposed`. `propose-block`: `records`, `dropped`, `clients`, `targets`, `excluded`, `over_limit`, `cooling_down`, `waiting`, `proposed`, `rejected`, `stopped`(멈췄으면 1), `notices`. `card`: `items_ok`, `items_empty`, `items_failed`, `items_not_configured`. `log-errors`: `records`, `errors`, `templates`, `alerted`, `known`, `new`, `returned`, `over_limit`, `unparsed`. `report`: `new`, `returned`, `converted`, `deltas`, `pending`, `notices`, `scores`. `block-report`: `proposed`, `missing`, `approved`, `unapproved`, `apply_failed`, `readback_failed`, `readback_unknown`, `wrong_blocks`, `overdue`. `block-records`: `proposals`, `executions`, `readback_failed`, `unblocked`, `gateways`, `rules`. `rejected`는 집계에 넣지 못한 서버 span(시각 이상, 서비스·라우트·메서드 거부, 키 상한). 실패하면 없음 |
+| `bot.ops_board.<수>` | `candidates`: `candidates`, `new`, `returned`, `suppressed`, `issued`, `resolved`, `undecided`, `stopped`, `evidence_missing`. `cache-cost`: `prefixes`, `unmapped`, `evidence_missing`. `collect`: `files`, `documents`, `duplicate_documents`, `spans`, `accepted`, `rejected`, `export_rows`, `empty_windows`. `collect-check`: `problems`, `runs`, `received`, `notices`. `burn`: `slos`, `page`, `ticket`, `stopped`, `low_traffic`, `no_data`, `notices`, `muted`(`--alertmanager`가 없으면 0). `propose-mute`: `alerts`, `eligible`, `proposed`, `cooling_down`, `over_limit`, `rejected`. `propose-issue`: `proposed`. `propose-block`: `records`, `dropped`, `clients`, `targets`, `excluded`, `over_limit`, `cooling_down`, `waiting`, `proposed`, `rejected`, `stopped`(멈췄으면 1), `notices`. `card`: `items_ok`, `items_empty`, `items_failed`, `items_not_configured`. `log-errors`: `records`, `errors`, `templates`, `alerted`, `known`, `new`, `returned`, `over_limit`, `unparsed`. `report`: `new`, `returned`, `converted`, `deltas`, `pending`, `notices`, `scores`. `block-report`: `proposed`, `missing`, `unlinked`(짝을 모르는 제안), `approved`, `unapproved`, `apply_failed`, `readback_failed`, `readback_unknown`, `wrong_blocks`, `overdue`. `block-records`: `proposals`, `executions`, `readback_failed`, `unblocked`, `gateways`, `rules`. `rejected`는 집계에 넣지 못한 서버 span(시각 이상, 서비스·라우트·메서드 거부, 키 상한). 실패하면 없음 |
 | `bot.ops_board.fingerprints` | 새로 나왔거나 되돌아온 후보의 지문. 최대 50개, 넘은 수는 `fingerprints_omitted` |
 
 - `evidence_missing`은 근거 `status`가 `ok`가 아닌 후보(접두사) 수. `--tempo`를 주지 않으면 전부

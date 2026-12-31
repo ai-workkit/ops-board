@@ -2,15 +2,18 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 	"time"
 
 	"github.com/ai-workkit/ops-board/alert"
 	"github.com/ai-workkit/ops-board/blockreport"
+	"github.com/ai-workkit/ops-board/proposal"
 	"github.com/ai-workkit/ops-board/rules"
 	"github.com/ai-workkit/ops-board/runrecord"
 )
@@ -18,8 +21,8 @@ import (
 const blockReportSchema = "ops-board.block_report.v1"
 
 type blockReportOptions struct {
-	week, records, alertsDB, rules, out string
-	timeout                             time.Duration
+	week, records, alertsDB, rules, proposals, out string
+	timeout                                        time.Duration
 }
 
 type blockReportOutput struct {
@@ -46,6 +49,7 @@ func blockReport(ctx context.Context, args []string, e env) int {
 	fs.StringVar(&o.records, "records", "", "ops-board.block_records.v1 파일")
 	fs.StringVar(&o.alertsDB, "alerts-db", "", "알림 저장소 파일")
 	fs.StringVar(&o.rules, "rules", "", "규칙 파일")
+	fs.StringVar(&o.proposals, "proposals", "", "propose block의 --out-dir. 온톨로지가 새 ID를 붙인 제안의 짝을 찾는 데 쓴다")
 	fs.StringVar(&o.out, "out", "", "결과 파일. 없으면 stdout")
 	fs.DurationVar(&o.timeout, "timeout", 10*time.Minute, "실행 상한")
 	rec.register(fs)
@@ -108,29 +112,70 @@ func runBlockReport(ctx context.Context, o blockReportOptions, p blockReportPlan
 	if err != nil {
 		return res, err
 	}
-	out := blockReportOutput{Schema: blockReportSchema, Week: o.week}
-	out.Rule.ID, out.Rule.Version = p.rule.ID, p.rule.Version
-	out.Report, err = blockreport.Build(blockreport.Input{From: p.from, To: p.to, Now: p.now,
-		ExpiryGrace: p.rule.ExpiryGrace, Proposed: proposed, Records: records})
+	contents, err := blockContents(o.proposals, proposed)
 	if err != nil {
 		return res, err
 	}
-	missing, failed, unknown := len(out.MissingInRecords), out.Execution.ReadbackFailed, out.Execution.ReadbackUnknown
-	if missing+failed+unknown+len(out.Overdue) > 0 {
-		_, _ = fmt.Fprintf(stderr, "경고: 기록에 없는 제안 %d, 적용 확인 실패 %d, 확인하지 않은 적용 %d, 만료 지난 규칙 %d\n",
-			missing, failed, unknown, len(out.Overdue))
+	out := blockReportOutput{Schema: blockReportSchema, Week: o.week}
+	out.Rule.ID, out.Rule.Version = p.rule.ID, p.rule.Version
+	out.Report, err = blockreport.Build(blockreport.Input{From: p.from, To: p.to, Now: p.now,
+		ExpiryGrace: p.rule.ExpiryGrace, Proposed: proposed, Contents: contents, Records: records})
+	if err != nil {
+		return res, err
+	}
+	missing, unlinked := len(out.MissingInRecords), len(out.UnknownInRecords)
+	failed, unknown := out.Execution.ReadbackFailed, out.Execution.ReadbackUnknown
+	if missing+unlinked+failed+unknown+len(out.Overdue) > 0 {
+		_, _ = fmt.Fprintf(stderr, "경고: 기록에 없는 제안 %d, 기록과 짝을 모르는 제안 %d, 적용 확인 실패 %d, 확인하지 않은 적용 %d, 만료 지난 규칙 %d\n",
+			missing, unlinked, failed, unknown, len(out.Overdue))
 	}
 	if res.body, err = encode(out); err != nil {
 		return res, err
 	}
 	res.code = exitOK
 	res.counts = map[string]int64{
-		"proposed": int64(out.Proposed), "missing": int64(missing),
+		"proposed": int64(out.Proposed), "missing": int64(missing), "unlinked": int64(unlinked),
 		"approved": int64(out.Approval.Approved), "unapproved": int64(out.Approval.Unapproved),
 		"apply_failed": int64(out.Execution.ApplyFailed), "readback_failed": int64(failed),
 		"readback_unknown": int64(unknown), "wrong_blocks": int64(out.WrongBlocks), "overdue": int64(len(out.Overdue)),
 	}
 	return res, nil
+}
+
+// blockContents는 dir에 있는 제안 문서의 해시를 읽는다. 문서가 없는 제안은 빼고, 다른 내용의 문서는 오류다.
+func blockContents(dir string, proposed []alert.BlockProposal) (map[string]string, error) {
+	if dir == "" {
+		return nil, nil
+	}
+	if err := isDir(dir); err != nil {
+		return nil, fmt.Errorf("--proposals: %w", err)
+	}
+	out := map[string]string{}
+	for _, p := range proposed {
+		data, err := os.ReadFile(filepath.Join(dir, p.ID+".json"))
+		if errors.Is(err, os.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, fmt.Errorf("제안 문서: %w", err)
+		}
+		var doc struct {
+			ID         string `json:"id"`
+			ActionType string `json:"action_type"`
+			Reason     string `json:"reason"`
+			Params     struct {
+				CIDR string `json:"cidr"`
+			} `json:"params"`
+		}
+		if err := json.Unmarshal(data, &doc); err != nil {
+			return nil, fmt.Errorf("제안 문서 %s: %w", p.ID, err)
+		}
+		if doc.ID != p.ID || doc.ActionType != proposal.ActionBlock || doc.Params.CIDR != p.CIDR || doc.Reason == "" {
+			return nil, fmt.Errorf("제안 문서 %s가 알림 저장소의 제안과 다름", p.ID)
+		}
+		out[p.ID] = blockreport.ContentSHA256(doc.Params.CIDR, doc.Reason)
+	}
+	return out, nil
 }
 
 func loadBlockRecords(path string) (blockreport.Records, error) {
