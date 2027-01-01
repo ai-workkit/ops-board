@@ -18,6 +18,12 @@ type Config struct {
 	Retention                  time.Duration // 1시간 이상
 	FutureSkew                 time.Duration // 0 이상
 	MaxDocumentBytes           int           // 1 이상
+	// 창마다, 그리고 그 안의 부르는 서비스마다 받는 호출 짝의 수. 1 이상, 서비스 값은 창 값 이하
+	MaxCallsPerWindow  int
+	MaxCallsPerService int
+	MaxCallSpans       int           // 짝을 기다리며 남기는 span의 수. 1 이상
+	MaxTraceSpans      int           // 한 번에 메모리에 올리는 trace 하나의 span 수. 1 이상
+	CallWait           time.Duration // span이 들어온 뒤 짝을 기다리는 시간. 0 이상
 }
 
 // DefaultConfig는 설계 문서 「정한 값」 표의 설정이다.
@@ -31,6 +37,11 @@ func DefaultConfig() Config {
 		Retention:                  35 * 24 * time.Hour,
 		FutureSkew:                 5 * time.Minute,
 		MaxDocumentBytes:           32 << 20,
+		MaxCallsPerWindow:          5000,
+		MaxCallsPerService:         1000,
+		MaxCallSpans:               2_000_000,
+		MaxTraceSpans:              20_000,
+		CallWait:                   2 * time.Hour,
 	}
 }
 
@@ -43,7 +54,10 @@ func (c Config) validate() error {
 		c.MaxCachePrefixesPerService < 1 || c.MaxCachePrefixesPerService > c.MaxCachePrefixesPerWindow ||
 		c.Retention < time.Hour ||
 		c.FutureSkew < 0 ||
-		c.MaxDocumentBytes < 1 {
+		c.MaxDocumentBytes < 1 ||
+		c.MaxCallsPerWindow < 1 ||
+		c.MaxCallsPerService < 1 || c.MaxCallsPerService > c.MaxCallsPerWindow ||
+		c.MaxCallSpans < 1 || c.MaxTraceSpans < 1 || c.CallWait < 0 {
 		return fmt.Errorf("%w: %+v", ErrBadConfig, c)
 	}
 	return nil

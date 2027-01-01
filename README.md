@@ -89,8 +89,8 @@ legend line ctrl "운영 전"
 |---|---|---|
 | `.github/workflows/ci.yml` | 이 저장소 CI | 있음 |
 | `cmd/opsboard/` | 수집·규칙·보고 CLI와 읽기 전용 화면 | `alert-replay`, `burn`, `card`, `collect`, `collect-check`, `candidates`, `cache-cost`, `state`, `vote`, `propose mute`, `propose issue`, `propose block`, `log-errors`, `serve`, `report`, `block-report`, `block-records`만 있음 |
-| `sketch/` | 엔드포인트별 시간대 DDSketch 누적 | 있음 |
-| `export/` | 닫힌 시간 창의 JSON Lines 내보내기(`ops-board.endpoint_window.v1`) | 있음 |
+| `sketch/` | 엔드포인트별 시간대 DDSketch 누적, 엔드포인트 사이의 호출 짝 맞추기 | 있음 |
+| `export/` | 닫힌 시간 창의 JSON Lines 내보내기(`ops-board.endpoint_window.v1`, `ops-board.endpoint_calls.v1`) | 있음 |
 | `rules/` | 늘 느린 곳, 번레이트, 투표, 차단 탐지 규칙 | 늘 느린 곳, 수집 멈춤, 번레이트, 음소거 제안, 로그 오류, 주간 보고, 이슈 목록, 차단 탐지, 주간 차단 보고만 있음 |
 | `candidate/` | 후보 지문과 상태의 SQLite 저장 | 있음 |
 | `alert/` | 알림 지문, 발생, 내보낸 기록(낸 실행의 id 포함), 투표, 음소거 기록의 SQLite 저장 | 있음 |
@@ -199,6 +199,17 @@ go run ./cmd/opsboard collect --in out/otel --db out/sketch.db --export-dir out/
 - `files[].empty_documents`는 span이 하나도 없는 새 문서 수. `{}`와 `{"resourceSpans": null}`도 여기에 셈
 - 읽는 쪽(ai-workkit/ontology#19)은 이름순으로 마지막 `endpoint-window.v1.*.jsonl`을 읽음
 - 계약은 `docs/design/v0.1.md`의 #24 절
+
+### 호출 관계
+
+같은 실행이 엔드포인트 사이의 호출을 `endpoint-calls.v1.<to>.jsonl`로도 냄. 줄마다 부르는 엔드포인트, 불리는 엔드포인트, 호출 수, p50(CLIENT span의 길이).
+
+- SERVER span에서 부모 CLIENT span을 거쳐 그 위의 SERVER span까지 이어진 것만 호출로 셈. 짝이 다른 파일이나 다음 실행에 오면 2시간까지 `sketch.db`에 두고 기다림
+- 머리글의 창마다 짝을 못 찾은 수와 상한에 걸린 수가 있음. 줄이 없는 것은 호출이 없었다는 뜻이 아님
+- 샘플링하는 서비스의 호출 수는 실제보다 적음. 보정하지 않음
+- 요약 JSON의 `calls.incomplete_windows`는 자료가 없거나 빠진 호출이 있는 창의 수
+- 저장소의 스키마가 3에서 4로 올라감. 새 버전은 `collect`를 먼저 실행해야 `serve` 등이 저장소를 엶. 올린 파일은 앞 버전이 열지 못함
+- 계약은 `docs/design/tasks/ops-board-107.md`
 
 ### 읽는 쪽 계정
 
@@ -801,6 +812,7 @@ go test -race ./...
 ## 확인한 것과 못 한 것
 
 - `sketch`, `export`: 합성 span으로 `go test -race`를 돌려 분위수 상대 오차, 병합, 키 수 상한, 원시 경로 거부, 골든 내보내기를 확인함
+- 호출 관계: 합성 span으로 골든 출력, 파일과 실행에 나뉜 짝, 도는 부모, 상한, 기다리는 시간을 `go test -race`로 확인함. 실제 Collector의 출력과 ontology의 읽기는 확인하지 못함. 상한(창마다 5,000, 서비스마다 1,000 등)은 가정값
 - `local/`: `go test -race`로 compose의 루프백 바인딩과 다이제스트 고정, 시나리오 거부, 데모 span, 부하 실패 집계를 확인함. 테스트에는 Docker가 필요 없음
 - 로컬 스택: 위 절차를 VM에서 Docker를 돌리는 arm64 macOS에서 실행함. Linux 호스트의 `LOCAL_UID` 매핑은 확인하지 못함
 - CI는 compose 파일의 문법까지만 검사하고 스택을 띄우지 않음

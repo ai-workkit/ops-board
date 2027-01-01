@@ -27,6 +27,8 @@ type Report struct {
 	Cache CacheReport
 	// EmptyDocuments는 span이 하나도 없는 새 문서다.
 	EmptyDocuments int64
+	// Calls는 호출의 짝을 찾는 데 쓰지 못한 span이다. 위의 수와 겹친다.
+	Calls CallReport
 }
 
 type spanID struct{ trace, span string }
@@ -54,6 +56,7 @@ type ingest struct {
 	// 캐시 span은 서버 span의 중복 확인과 창을 건드리지 않는다.
 	cacheSeen    map[spanID]bool
 	cacheWindows map[int64]*cacheWindow
+	calls        callIngest
 }
 
 // IngestOTLP는 r 전체를 트랜잭션 하나로 넣는다. 오류면 아무것도 저장하지 않고 빈 Report를 돌려준다.
@@ -65,7 +68,8 @@ func (s *Store) IngestOTLP(ctx context.Context, r io.Reader, now time.Time) (Rep
 	defer func() { _ = tx.Rollback() }()
 
 	in := &ingest{s: s, tx: tx, now: now, seen: map[spanID]bool{}, windows: map[int64]*openWindow{},
-		cacheSeen: map[spanID]bool{}, cacheWindows: map[int64]*cacheWindow{}}
+		cacheSeen: map[spanID]bool{}, cacheWindows: map[int64]*cacheWindow{},
+		calls: callIngest{stats: map[int64]*CallStats{}}}
 	br := bufio.NewReader(r)
 	for n := 1; ; n++ {
 		if err := ctx.Err(); err != nil {
@@ -89,6 +93,9 @@ func (s *Store) IngestOTLP(ctx context.Context, r io.Reader, now time.Time) (Rep
 		return Report{}, err
 	}
 	if err := in.saveCache(ctx); err != nil {
+		return Report{}, err
+	}
+	if err := saveCallStats(ctx, tx, in.calls.stats); err != nil {
 		return Report{}, err
 	}
 	if err := tx.Commit(); err != nil {
@@ -161,9 +168,11 @@ func (in *ingest) span(ctx context.Context, service string, hasService bool, sp 
 	if !isServer(sp) {
 		in.report.NotServer++
 		if isCache(sp) {
-			return in.cacheSpan(ctx, service, hasService, sp)
+			if err := in.cacheSpan(ctx, service, hasService, sp); err != nil {
+				return err
+			}
 		}
-		return nil
+		return in.callNode(ctx, service, sp)
 	}
 	if sp.TraceID != "" && sp.SpanID != "" {
 		id := spanID{sp.TraceID, sp.SpanID}
@@ -192,30 +201,39 @@ func (in *ingest) span(ctx context.Context, service string, hasService bool, sp 
 	if err != nil {
 		return err
 	}
+	key, state, err := in.accept(w, service, hasService, sp, start, end)
+	if err != nil {
+		return err
+	}
+	return in.callServer(ctx, service, sp, key, state, start, end)
+}
+
+// accept는 시간 창이 정해진 SERVER span의 키를 만들어 누적한다.
+func (in *ingest) accept(w *openWindow, service string, hasService bool, sp otlp.Span, start, end int64) (Key, keyState, error) {
 	w.stats.Received++
 	if !hasService {
 		w.stats.NoService++
-		return nil
+		return Key{}, keyRejected, nil
 	}
 	route, ok := otlp.String(sp.Attributes, "http.route")
 	if !ok {
 		w.stats.NoRoute++
-		return nil
+		return Key{}, keyRejected, nil
 	}
 	if CheckRoute(route) != nil {
 		w.stats.RawRoute++
-		return nil
+		return Key{}, keyRejected, nil
 	}
 	method, ok := method(sp)
 	if !ok {
 		w.stats.NoMethod++
-		return nil
+		return Key{}, keyRejected, nil
 	}
 	key := Key{Service: service, Method: method, Route: route}
 	if !w.keys[key] {
 		if len(w.keys) >= in.s.cfg.MaxKeysPerWindow || w.perService[service] >= in.s.cfg.MaxKeysPerService {
 			w.stats.KeyLimit++
-			return nil
+			return Key{}, keyLimited, nil
 		}
 		w.add(key)
 	}
@@ -225,14 +243,14 @@ func (in *ingest) span(ctx context.Context, service string, hasService bool, sp 
 		w.pending[key] = d
 	}
 	if err := d.sketch.Add(float64(end-start) / 1e6); err != nil {
-		return fmt.Errorf("스케치 누적: %w", err)
+		return Key{}, keyRejected, fmt.Errorf("스케치 누적: %w", err)
 	}
 	d.requests++
 	if isError(sp) {
 		d.errors++
 	}
 	w.stats.Accepted++
-	return nil
+	return key, keyOK, nil
 }
 
 func (w *openWindow) add(k Key) {

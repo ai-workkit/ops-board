@@ -252,9 +252,9 @@ type Report struct {
 - DSN은 `net/url`로 만듦(경로의 `?`, `%` 이스케이프): `_pragma=busy_timeout(5000)`, `_pragma=journal_mode(WAL)`, `_pragma=synchronous(FULL)`, `_txlock=immediate`. `SetMaxOpenConns(1)`
 - 새 파일 권한은 `0600`. 상위 디렉터리는 만들지 않음
 - WAL은 네트워크 파일 시스템에서 동작하지 않음(<https://www.sqlite.org/wal.html>). 로컬 디스크나 단일 노드 볼륨에 둠
-- 스키마 버전은 `PRAGMA user_version`. 지금 값은 2이고 캐시 표를 더한 단계가 2임(#6). 표 생성, `meta` 행 삽입, 버전 기록을 한 트랜잭션에서 함
-- 1인 파일은 열 때 2로 올림. 실패하면 롤백되어 1 그대로
-- `user_version`이 0인데 표가 이미 있거나, 2보다 크면 `ErrSchemaVersion`
+- 스키마 버전은 `PRAGMA user_version`. 지금 값은 4. 2는 캐시 표(#6), 3은 수집 실행 표(#12), 4는 호출 표(#107)를 더한 단계임. 표 생성, `meta` 행 삽입, 버전 기록을 한 트랜잭션에서 함
+- 낮은 버전의 파일은 열 때 4로 올림. 실패하면 롤백되어 그대로
+- `user_version`이 0인데 표가 이미 있거나, 4보다 크면 `ErrSchemaVersion`
 
 ```sql
 CREATE TABLE meta (

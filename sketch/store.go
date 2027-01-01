@@ -24,8 +24,11 @@ var schemaV2SQL string
 //go:embed schema_v3.sql
 var schemaV3SQL string
 
+//go:embed schema_v4.sql
+var schemaV4SQL string
+
 // steps의 위치 i는 user_version i를 i+1로 올린다.
-var steps = []string{schemaSQL, schemaV2SQL, schemaV3SQL}
+var steps = []string{schemaSQL, schemaV2SQL, schemaV3SQL, schemaV4SQL}
 
 // Store는 SQLite 파일 하나다. 여러 고루틴에서 써도 된다.
 type Store struct {
@@ -141,6 +144,12 @@ func (s *Store) Prune(ctx context.Context, now time.Time) (int64, error) {
 	}
 	if _, err := tx.ExecContext(ctx, "DELETE FROM cache_stats WHERE window_start + 3600 <= ?", cutoff.Unix()); err != nil {
 		return 0, fmt.Errorf("sketch: 캐시 창 통계 지우기: %w", err)
+	}
+	// 기다리는 span을 남기면 지운 창의 통계에 뒤늦게 더하게 된다.
+	for _, table := range []string{"call_window", "call_stats", "call_span"} {
+		if _, err := tx.ExecContext(ctx, "DELETE FROM "+table+" WHERE window_start + 3600 <= ?", cutoff.Unix()); err != nil {
+			return 0, fmt.Errorf("sketch: 호출 지우기: %w", err)
+		}
 	}
 	// 마지막 성공은 오래돼도 남겨 언제 멈췄는지 알 수 있게 한다.
 	if _, err := tx.ExecContext(ctx, `DELETE FROM collect_run

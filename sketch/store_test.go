@@ -479,7 +479,7 @@ func TestOpenUpgradesV1(t *testing.T) {
 	path := v1(t, "INSERT INTO window_stats (window_start, received, accepted) VALUES (0, 1, 1)")
 	s := openAt(t, path, DefaultConfig())
 	var version, rows int
-	if err := s.db.QueryRowContext(t.Context(), "PRAGMA user_version").Scan(&version); err != nil || version != 3 {
+	if err := s.db.QueryRowContext(t.Context(), "PRAGMA user_version").Scan(&version); err != nil || version != 4 {
 		t.Fatal(version, err)
 	}
 	if err := s.db.QueryRowContext(t.Context(), "SELECT count(*) FROM window_stats").Scan(&rows); err != nil || rows != 1 {
@@ -546,6 +546,12 @@ func TestOpenRejectsBadConfig(t *testing.T) {
 		func(c *Config) { c.Retention = time.Minute },
 		func(c *Config) { c.FutureSkew = -1 },
 		func(c *Config) { c.MaxDocumentBytes = 0 },
+		func(c *Config) { c.MaxCallsPerWindow = 0 },
+		func(c *Config) { c.MaxCallsPerService = 0 },
+		func(c *Config) { c.MaxCallsPerService = c.MaxCallsPerWindow + 1 },
+		func(c *Config) { c.MaxCallSpans = 0 },
+		func(c *Config) { c.MaxTraceSpans = 0 },
+		func(c *Config) { c.CallWait = -1 },
 	} {
 		cfg := DefaultConfig()
 		edit(&cfg)
