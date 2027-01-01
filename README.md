@@ -8,6 +8,64 @@
 
 `bot-record` 4단계(관측 규칙 기반 이슈 후보)와 5단계(공격 차단 카드)를 구현한다. 설계 원본은 `ai-workkit/bot-record`의 `areas/04-observability/README.md`, `areas/05-block/README.md`.
 
+## 구조와 기술
+
+<!-- archdeck:figure -->
+<a href="README-diagrams/ops-board-tech.svg#gh-light-mode-only"><img alt="ops-board의 구조와 기술" src="README-diagrams/ops-board-tech.svg"></a><a href="README-diagrams/ops-board-tech.dark.svg#gh-dark-mode-only" style="display:none"><img alt="ops-board의 구조와 기술" src="README-diagrams/ops-board-tech.dark.svg"></a>
+
+<details><summary>dg</summary>
+
+```dg
+fig ops-board-tech "ops-board의 구조와 기술" box=row
+cols a b c d e
+rows r1 r2 r3 r4
+zone obs "로컬 관측 스택" : otel tempo prom
+zone ob "opsboard" kind=ours : collect judge db screen proposal
+node app "데모 서비스" "OpenTelemetry Go SDK" icon=server col=a row=r1
+node otel "span 받기" "OpenTelemetry Collector" icon=gateway col=b row=r1
+node tempo "trace 저장" "Grafana Tempo" icon=storage col=b row=r2
+node prom "지표 저장" "Prometheus" icon=metrics col=b row=r3
+node access "접근 로그" "JSON Lines" icon=file col=b row=r4
+node collect "span 집계" "Go, DDSketch" icon=pipeline col=c row=r1
+node judge "규칙 판정과 근거" "Go, YAML 규칙, PromQL" icon=contract col=c row=r3
+node db "집계, 후보, 알림" "SQLite" icon=storage col=d row=r1
+node screen "읽기 전용 화면" "net/http, html/template" icon=screen col=e row=r1
+node proposal "액션 제안" "JSON" icon=file col=d row=r3
+node gate "접수와 승인" "ontology, bot-approval" icon=approve col=e row=r3
+app -> otel "OTLP HTTP"
+otel -> collect "OTLP JSON"
+otel -> tempo "OTLP HTTP"
+otel -> prom "HTTP"
+tempo -> judge "HTTP" k=rule
+prom -> judge "HTTP" k=rule
+access -> judge "파일" k=rule
+collect -> db "SQL"
+judge -> db "SQL" end=both
+db -> screen "SQL" k=rule
+judge -> proposal "파일"
+proposal -> gate "파일" k=ctrl
+legend line data "데이터"
+legend line rule "읽기"
+legend line ctrl "운영 전"
+```
+
+</details>
+<!-- /archdeck:figure -->
+
+「운영 전」은 로컬에서만 확인하고 운영에서는 아직 잇지 않은 연결이다. 관측 스택과 데모 서비스는 로컬 확인용이다.
+
+| 무엇 | 기술 | 쓰는 곳 |
+|---|---|---|
+| 언어 | Go. 명령 하나가 수집, 판정, 보고, 화면을 맡음 | `cmd/opsboard/` |
+| 지연 분위수 집계 | DDSketch(sketches-go) | `sketch/` |
+| 상태 저장 | SQLite. cgo가 필요 없는 modernc.org/sqlite | `internal/sqlitedb/`, `candidate/`, `alert/` |
+| 입력 | OTLP JSON 파일, JSON Lines 접근 로그 | `internal/otlp/`, `block/` |
+| 관측 조회 | Prometheus HTTP API(PromQL), Tempo HTTP API | `metrics/`, `evidence/` |
+| 규칙 | YAML | `rules/` |
+| 읽기 전용 화면 | `net/http`, `html/template` | `screen/` |
+| 제안과 실행 기록 | JSON 문서, `bot-record`의 `record.Span`(JSON Lines) | `proposal/`, `runrecord/` |
+| 로컬 관측 스택 | Docker Compose, OpenTelemetry Collector, Tempo, Prometheus, Grafana | `local/` |
+
 ## 하는 일
 
 - 엔드포인트(라우트 템플릿)마다 시간대별 DDSketch를 누적한다
@@ -768,7 +826,7 @@ go test -race ./...
 - `runrecord`, 실행 기록: 합성 span으로 `Validate`, 종료 코드, 실패 기록, 저장 실패, 라우트 미포함을 `go test -race`로 확인함
 - 봇 정의는 ai-workkit/bot-runtime#59로 등록됨(`enabled: false`). bot-runtime 61f8533의 `reconcile-expect -bots bots`가 낸 대사 기대 목록에 `ops-board`가 `min_runs` 0으로 있음
 - `runrecord.Own`의 속성을 bot-runtime 61f8533의 `runrecord.Execute`에 넣어 실행 기록 span이 나오는 것을 임시 테스트로 확인함
-- 런타임 처리기 `ops-board`(ai-workkit/bot-runtime#39)가 없어 운영 실행의 대사는 확인하지 못함
+- 런타임 처리기는 bot-runtime의 `handler/opsboard`에 있으나 운영 워커에 등록하지 않아(ai-workkit/bot-runtime#39) 운영 실행의 대사는 확인하지 못함
 - `evidence`: 합성 trace와 가짜 Tempo 서버로 임계 경로, 순차 호출, ID 형식, 토큰·응답 상한·이름 가리기를 `go test -race`로 확인함
 - 로컬 스택의 Tempo 3.1.2에서 데모 `/orders/{id}` trace 하나를 읽어 `GET /stock/{id}` 순차 호출 6회가 임계 경로에 있는 것을 확인함. 만든 과거 자료가 없어 `opsboard candidates --tempo`를 실제 Tempo에 붙여 보지는 못함
 - 표본 수 등 `evidence`의 값은 가정값. 잘린 trace(`PARTIAL`) 응답, 여러 서비스에 걸친 trace의 시계 차이, 대용량 Tempo의 검색 시간은 확인하지 못함
@@ -817,4 +875,4 @@ go test -race ./...
 - `e2e`는 그 수집기를 쓰지 않고 두 객체를 직접 넣음. 운영에서 수집기부터 제출까지 이은 적은 없음
 - bot-approval의 사건은 OTLP로만 나옴. `e2e`는 가짜 수집기로 받아 파일로 적음. 운영에서 `--runs`에 쌓는 일은 없음
 - `block-report`: 고정 기록 파일과 합성 제안으로 골든 출력, 서울 시간대의 주 경계, 만료 경계, 승인·실행 분류, 낡거나 빠진 기록의 거부, 중복 키와 알림 저장소가 아닌 파일의 거부를 `go test -race`로 확인함. 실제 적용 기록으로 만든 보고는 제출(ai-workkit/bot-runtime#29)과 실제 게이트웨이(#18)가 없어 하지 못함
-- 알림 저장소의 `Claim`, `Claimed`: 같은 실행의 다시 시도, 두 실행의 겹침, 3단계 파일 올리기와 읽기를 `go test -race`로 확인함. 이 둘을 부르는 쪽(ai-workkit/bot-runtime#39)은 아직 잇지 않음
+- 알림 저장소의 `Claim`, `Claimed`: 같은 실행의 다시 시도, 두 실행의 겹침, 3단계 파일 올리기와 읽기를 `go test -race`로 확인함. 이 둘은 bot-runtime의 `handler/opsboard`가 부름. 운영 워커에는 아직 등록하지 않음(ai-workkit/bot-runtime#39)
