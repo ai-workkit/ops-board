@@ -129,8 +129,8 @@ legend line ctrl "운영 전"
 ## 다른 저장소와 연결
 
 - `bot-record`: 실행마다 `record.Span`을 남기고 봇 ID를 `reconcile` 기대 목록에 등록한다. 이슈 전환과 p50 개선량은 Score(`issue_created`, `p50_delta_ms`)로 남긴다
-- `bot-approval`: 이슈 생성, 억제 PR, IP 차단을 `record.ProposedAction`으로 넘겨 승인받는다(차단은 2인)
-- `bot-guard`: 승인된 이슈 생성, 억제 PR 열기, IP 차단을 실행하고 readback으로 확인하는 쪽
+- `bot-approval`: 이슈 생성, 알림 음소거, IP 차단을 `record.ProposedAction`으로 넘겨 승인받는다(차단은 2인)
+- `bot-guard`: 승인된 이슈 생성, 알림 음소거, IP 차단을 실행하고 readback으로 확인하는 쪽
 
 ## 로컬 관측 스택
 
@@ -317,7 +317,7 @@ go run ./cmd/opsboard propose mute --alerts-db out/alerts.db --rules rules/mute.
 - 표는 `helpful_reaction` Score로도 남음. 새로 만드는 Score 파일은 0600
 - 제안 조건은 `rules/mute.yaml`. 14일 안에 4번 이상 발생, 지금 ticket, 「봐야 했음」 0명, 「안 봐도 됐음」 서로 다른 2명 이상. 기간 72h, 같은 알림은 168h 안에 다시 제안하지 않음
 - page 알림은 제안하지 않고, 매처에는 `severity="ticket"`을 넣음
-- 한 번 실행에 제안 하나. `<out-dir>/<ID>.json`으로 냄. 승인 전까지 알림은 계속 나감. 제출(ai-workkit/bot-runtime#29)과 실행(ai-workkit/bot-guard#26)은 아직 없음
+- 한 번 실행에 제안 하나. `<out-dir>/<ID>.json`으로 냄. 승인 전까지 알림은 계속 나감. 제출하는 코드는 `bot-runtime`에, 실행하는 코드는 `bot-guard`에 있음. 봇 정의의 `actions`가 비어 있어 아직 잇지 않음
 - 종료 코드: 0 실행 완료(제안이 없어도 0), 1 저장소 실패나 거부한 파라미터(`rejected`), 2 인자·규칙 파일 오류, `--data-scope customer`, 없는 지문이나 발생(`vote`), 4 실행 기록·결과·Score·제안 저장 실패
 - 계약은 `docs/design/v0.2.md`의 #9 절
 
@@ -469,7 +469,7 @@ go run ./cmd/opsboard card --alerts-db out/alerts.db --fingerprint <지문> --ru
 - 종료 코드: 0 카드를 냄(항목이 실패해도 0, 경고는 stderr), 1 알림 저장소 실패, 2 인자·규칙 파일 오류나 없는 지문, 4 실행 기록이나 결과 저장 실패
 - 토큰 환경 변수는 `OPSBOARD_PROMETHEUS_TOKEN`, `OPSBOARD_TEMPO_TOKEN`
 - 문자열에는 라벨 값 같은 외부 입력이 섞이므로 그리는 쪽이 이스케이프해야 함
-- 메신저 게시는 ai-workkit/work-bot의 몫이고 아직 없음
+- 메신저에는 bot-runtime의 `handler/opsboard`가 이 카드를 글로 만들어 냄. 운영 워커에 등록하지 않아 운영에서는 아직 게시하지 않음(ai-workkit/bot-runtime#39)
 - 계약은 `docs/design/v0.2.md`의 #21 절
 
 ### 첫 정보 시간과 멈출 조건
@@ -867,12 +867,11 @@ go test -race ./...
 - `propose block`: 합성 로그와 고정 시각으로 만료 없는 제안 거부, 허용 목록, 보호 대역, 위조 XFF, 로그 문자열 미포함, 재제안 간격, 하루 상한, 재시도의 같은 ID를 `go test -race`로 확인함. arm64 macOS에서 `accessgen` 로그에 두 번 실행해 제안 1건 뒤 `cooling_down` 1을 확인함
 - `rules/block.yaml`의 문턱값, `gateway`, `ttl`, `never_block`은 가정값이나 예시. 오탐률과 운영 로그 크기의 실행 시간은 확인하지 못함
 - `max_targets`를 넘은 대상은 알림이 없어 제안하지 않음. 요청이 많은 대상이 상한만큼 계속 남으면 그 아래 대상은 제안되지 않음
-- 폴더 표의 `계획` 항목은 코드가 없어 검증을 돌리지 못함
 - `opsboard report`: 합성 span과 고정 후보·이슈 목록으로 골든 출력, 병합 p50, 보관 기간 뒤의 비교, 다시 실행의 같은 Score id를 `go test -race`로 확인함. 실제 1주 보고는 운영 자료와 이슈 목록 파일이 없어 하지 못함. `ops-board.issues.v1`을 만드는 쪽은 아직 없음
 - `block-records`, `propose block`의 멈춤: 손으로 쓴 실행 기록 줄로 상태·이유 코드 14가지의 대응, 미확인 뒤 확정, 거부할 줄, 승인자·이유 미포함, `block-report`로 다시 읽기, 멈춤과 재개, 낡거나 깨진 기록 파일을 `go test -race`로 확인함. 실제 게이트웨이의 차단은 확인하지 못함
 - `local/e2e.sh`: ontology 5a5b5a8, bot-approval 2ac874a, bot-guard 4e74cd1로 arm64 macOS에서 표의 경우를 모두 확인함. 서명 키, 승인자, Slack 클릭, GitHub는 시험용임
 - 차단 제안의 근거 `alert:<지문>`과 `alert:<지문>/<발생 번호>`는 ontology의 `collector reconcile-ops`가 알림 저장소를 읽어 넣음(ai-workkit/ontology#158). 제출하기 전에 한 번 돌려야 함. 넣지 않으면 온톨로지가 볼 수 없는 객체라며 제안을 400으로 거부함
 - `e2e`는 그 수집기를 쓰지 않고 두 객체를 직접 넣음. 운영에서 수집기부터 제출까지 이은 적은 없음
 - bot-approval의 사건은 OTLP로만 나옴. `e2e`는 가짜 수집기로 받아 파일로 적음. 운영에서 `--runs`에 쌓는 일은 없음
-- `block-report`: 고정 기록 파일과 합성 제안으로 골든 출력, 서울 시간대의 주 경계, 만료 경계, 승인·실행 분류, 낡거나 빠진 기록의 거부, 중복 키와 알림 저장소가 아닌 파일의 거부를 `go test -race`로 확인함. 실제 적용 기록으로 만든 보고는 제출(ai-workkit/bot-runtime#29)과 실제 게이트웨이(#18)가 없어 하지 못함
+- `block-report`: 고정 기록 파일과 합성 제안으로 골든 출력, 서울 시간대의 주 경계, 만료 경계, 승인·실행 분류, 낡거나 빠진 기록의 거부, 중복 키와 알림 저장소가 아닌 파일의 거부를 `go test -race`로 확인함. 실제 적용 기록으로 만든 보고는 운영에서 제출한 제안과 실제 게이트웨이(#18)가 없어 하지 못함
 - 알림 저장소의 `Claim`, `Claimed`: 같은 실행의 다시 시도, 두 실행의 겹침, 3단계 파일 올리기와 읽기를 `go test -race`로 확인함. 이 둘은 bot-runtime의 `handler/opsboard`가 부름. 운영 워커에는 아직 등록하지 않음(ai-workkit/bot-runtime#39)
