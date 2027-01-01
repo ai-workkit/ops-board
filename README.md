@@ -8,6 +8,64 @@
 
 `bot-record` 4단계(관측 규칙 기반 이슈 후보)와 5단계(공격 차단 카드)를 구현한다. 설계 원본은 `ai-workkit/bot-record`의 `areas/04-observability/README.md`, `areas/05-block/README.md`.
 
+## 구조와 기술
+
+<!-- archdeck:figure -->
+<a href="README-diagrams/ops-board-tech.svg#gh-light-mode-only"><img alt="ops-board의 구조와 기술" src="README-diagrams/ops-board-tech.svg"></a><a href="README-diagrams/ops-board-tech.dark.svg#gh-dark-mode-only" style="display:none"><img alt="ops-board의 구조와 기술" src="README-diagrams/ops-board-tech.dark.svg"></a>
+
+<details><summary>dg</summary>
+
+```dg
+fig ops-board-tech "ops-board의 구조와 기술" box=row
+cols a b c d e
+rows r1 r2 r3 r4
+zone obs "로컬 관측 스택" : otel tempo prom
+zone ob "opsboard" kind=ours : collect judge db screen proposal
+node app "데모 서비스" "OpenTelemetry Go SDK" icon=server col=a row=r1
+node otel "span 받기" "OpenTelemetry Collector" icon=gateway col=b row=r1
+node tempo "trace 저장" "Grafana Tempo" icon=storage col=b row=r2
+node prom "지표 저장" "Prometheus" icon=metrics col=b row=r3
+node access "접근 로그" "JSON Lines" icon=file col=b row=r4
+node collect "span 집계" "Go, DDSketch" icon=pipeline col=c row=r1
+node judge "규칙 판정과 근거" "Go, YAML 규칙, PromQL" icon=contract col=c row=r3
+node db "집계, 후보, 알림" "SQLite" icon=storage col=d row=r1
+node screen "읽기 전용 화면" "net/http, html/template" icon=screen col=e row=r1
+node proposal "액션 제안" "JSON" icon=file col=d row=r3
+node gate "접수와 승인" "ontology, bot-approval" icon=approve col=e row=r3
+app -> otel "OTLP HTTP"
+otel -> collect "OTLP JSON"
+otel -> tempo "OTLP HTTP"
+otel -> prom "HTTP"
+tempo -> judge "HTTP" k=rule
+prom -> judge "HTTP" k=rule
+access -> judge "파일" k=rule
+collect -> db "SQL"
+judge -> db "SQL" end=both
+db -> screen "SQL" k=rule
+judge -> proposal "파일"
+proposal -> gate "파일" k=ctrl
+legend line data "데이터"
+legend line rule "읽기"
+legend line ctrl "운영 전"
+```
+
+</details>
+<!-- /archdeck:figure -->
+
+「운영 전」은 로컬에서만 확인하고 운영에서는 아직 잇지 않은 연결이다. 관측 스택과 데모 서비스는 로컬 확인용이다.
+
+| 무엇 | 기술 | 쓰는 곳 |
+|---|---|---|
+| 언어 | Go. 명령 하나가 수집, 판정, 보고, 화면을 맡음 | `cmd/opsboard/` |
+| 지연 분위수 집계 | DDSketch(sketches-go) | `sketch/` |
+| 상태 저장 | SQLite. cgo가 필요 없는 modernc.org/sqlite | `internal/sqlitedb/`, `candidate/`, `alert/` |
+| 입력 | OTLP JSON 파일, JSON Lines 접근 로그 | `internal/otlp/`, `block/` |
+| 관측 조회 | Prometheus HTTP API(PromQL), Tempo HTTP API | `metrics/`, `evidence/` |
+| 규칙 | YAML | `rules/` |
+| 읽기 전용 화면 | `net/http`, `html/template` | `screen/` |
+| 제안과 실행 기록 | JSON 문서, `bot-record`의 `record.Span`(JSON Lines) | `proposal/`, `runrecord/` |
+| 로컬 관측 스택 | Docker Compose, OpenTelemetry Collector, Tempo, Prometheus, Grafana | `local/` |
+
 ## 하는 일
 
 - 엔드포인트(라우트 템플릿)마다 시간대별 DDSketch를 누적한다
