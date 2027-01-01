@@ -826,7 +826,7 @@ go test -race ./...
 - `runrecord`, 실행 기록: 합성 span으로 `Validate`, 종료 코드, 실패 기록, 저장 실패, 라우트 미포함을 `go test -race`로 확인함
 - 봇 정의는 ai-workkit/bot-runtime#59로 등록됨(`enabled: false`). bot-runtime 61f8533의 `reconcile-expect -bots bots`가 낸 대사 기대 목록에 `ops-board`가 `min_runs` 0으로 있음
 - `runrecord.Own`의 속성을 bot-runtime 61f8533의 `runrecord.Execute`에 넣어 실행 기록 span이 나오는 것을 임시 테스트로 확인함
-- 런타임 처리기 `ops-board`(ai-workkit/bot-runtime#39)가 없어 운영 실행의 대사는 확인하지 못함
+- 런타임 처리기는 bot-runtime의 `handler/opsboard`에 있으나 운영 워커에 등록하지 않아(ai-workkit/bot-runtime#39) 운영 실행의 대사는 확인하지 못함
 - `evidence`: 합성 trace와 가짜 Tempo 서버로 임계 경로, 순차 호출, ID 형식, 토큰·응답 상한·이름 가리기를 `go test -race`로 확인함
 - 로컬 스택의 Tempo 3.1.2에서 데모 `/orders/{id}` trace 하나를 읽어 `GET /stock/{id}` 순차 호출 6회가 임계 경로에 있는 것을 확인함. 만든 과거 자료가 없어 `opsboard candidates --tempo`를 실제 Tempo에 붙여 보지는 못함
 - 표본 수 등 `evidence`의 값은 가정값. 잘린 trace(`PARTIAL`) 응답, 여러 서비스에 걸친 trace의 시계 차이, 대용량 Tempo의 검색 시간은 확인하지 못함
@@ -875,4 +875,4 @@ go test -race ./...
 - `e2e`는 그 수집기를 쓰지 않고 두 객체를 직접 넣음. 운영에서 수집기부터 제출까지 이은 적은 없음
 - bot-approval의 사건은 OTLP로만 나옴. `e2e`는 가짜 수집기로 받아 파일로 적음. 운영에서 `--runs`에 쌓는 일은 없음
 - `block-report`: 고정 기록 파일과 합성 제안으로 골든 출력, 서울 시간대의 주 경계, 만료 경계, 승인·실행 분류, 낡거나 빠진 기록의 거부, 중복 키와 알림 저장소가 아닌 파일의 거부를 `go test -race`로 확인함. 실제 적용 기록으로 만든 보고는 제출(ai-workkit/bot-runtime#29)과 실제 게이트웨이(#18)가 없어 하지 못함
-- 알림 저장소의 `Claim`, `Claimed`: 같은 실행의 다시 시도, 두 실행의 겹침, 3단계 파일 올리기와 읽기를 `go test -race`로 확인함. 이 둘을 부르는 쪽(ai-workkit/bot-runtime#39)은 아직 잇지 않음
+- 알림 저장소의 `Claim`, `Claimed`: 같은 실행의 다시 시도, 두 실행의 겹침, 3단계 파일 올리기와 읽기를 `go test -race`로 확인함. 이 둘은 bot-runtime의 `handler/opsboard`가 부름. 운영 워커에는 아직 등록하지 않음(ai-workkit/bot-runtime#39)
