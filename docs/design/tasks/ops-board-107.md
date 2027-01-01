@@ -31,9 +31,9 @@ span은 종료 순서로 오고 서비스마다 따로 보내므로 짝이 다�
 
 | 잘못된 입력 | 처리 |
 |---|---|
-| 서로를 부모로 가리킴, 자기가 자기의 부모, 아주 긴 사슬 | 64단계에서 멈추고 `rejected_chain` |
-| 같은 trace에 같은 span ID가 둘 | 먼저 들어온 것만 씀. 뒤의 것은 `collect` 요약의 `duplicate_spans`에 셈 |
-| trace ID나 span ID가 비었거나 64바이트 초과 | 짝을 찾을 수 없음. 부모가 적힌 SERVER span이면 `rejected_callee` |
+| 부모를 따라가면 불리는 쪽 자신으로 돌아옴, 부모끼리 돎, CLIENT span 위로 64단계를 넘음 | 멈추고 `rejected_chain` |
+| 같은 trace에 같은 span ID가 둘 | 먼저 들어온 것만 쓰고 뒤의 것은 `received_spans`에도 세지 않음. `collect` 요약의 `duplicate_spans`에 남음 |
+| trace ID나 span ID가 비었거나, 부모 ID까지 셋 가운데 하나가 64바이트 초과 | 짝을 찾을 수 없음. 부모가 적힌 SERVER span이면 `rejected_callee` |
 
 ### 상한
 
@@ -82,7 +82,7 @@ span은 종료 순서로 오고 서비스마다 따로 보내므로 짝이 다�
 | `pending` | 짝이 될 span을 아직 기다림. 뒤의 파일에서 다른 칸으로 옮겨짐 | 있음 |
 | `unmatched_client` | 부모가 적혀 있는데 2시간 안에 오지 않음 | 있음 |
 | `unmatched_caller` | CLIENT span은 있는데 그 위의 span이 2시간 안에 오지 않음 | 있음 |
-| `parent_not_client` | 부모가 CLIENT span이 아님. 한 프로세스 안에서 겹친 SERVER span 등 | 없음 |
+| `parent_not_client` | 부모가 CLIENT span이 아님. 한 프로세스 안에서 겹친 SERVER span이거나, 부르는 쪽이 CLIENT span을 만들지 않음 | 모름 |
 | `caller_not_server` | CLIENT span 위에 같은 서비스의 SERVER span이 없음. 배치, 메시지 소비처럼 엔드포인트가 아닌 것이 부름 | 없음. 부른 쪽이 엔드포인트가 아님 |
 | `rejected_callee` | 불리는 쪽의 서비스, 라우트, 메서드, ID를 쓸 수 없음. 원시 경로 포함 | 있음 |
 | `rejected_caller` | 부르는 쪽의 서비스, 라우트, 메서드를 쓸 수 없음. 원시 경로 포함 | 있음 |
@@ -127,3 +127,62 @@ span은 종료 순서로 오고 서비스마다 따로 보내므로 짝이 다�
 - 조건: 첫 파일은 02:06, 둘째 파일은 04:10에 넣고 그때마다 짝을 맞춤. 출력은 04:10에 `From` 01:00, `To` 04:00, `Grace` 5분
 - trace마다 경우 하나. 짝의 앞뒤가 바뀐 줄, 파일에 나뉜 짝(`revision` 2), 자기 호출, 사이에 낀 INTERNAL span, 그리고 `dropped_limit`을 뺀 모든 칸. 02시 창은 자료 없음
 - 자동으로 고치는 플래그를 두지 않음. ontology가 읽는 형식이라 사람이 PR에서 고침
+
+## 구현
+
+| 파일 | 내용 |
+|---|---|
+| `sketch/schema_v4.sql` | `call_span`(기다리는 span), `call_window`(짝·창마다의 스케치), `call_stats`(창마다의 판정). `user_version` 3 → 4 |
+| `sketch/calls.go` | 넣을 때의 판정, `MatchCalls`, `CallSnapshot` |
+| `export/calls.go`, `export/files.go` | `WriteCalls`, `WriteCallsFile`, `CallsFileName`. `PruneFiles`가 두 파일을 모두 지움 |
+| `cmd/opsboard/collect.go` | 넣기 → `endpoint-window.v1` → 짝 맞추기 → `endpoint-calls.v1` → 정리 |
+
+- `pending`은 저장하지 않고 `received`에서 나머지를 빼서 냄. 합이 늘 맞고, 기다리는 행의 수와 같은지는 테스트로 봄
+- 짝은 trace 2,000개씩 트랜잭션을 나눠 맞춤. 도중에 멈추면 다음 실행이 남은 것부터 맞춤
+- 보관 기간이 지나 창을 지울 때 그 창의 기다리는 span도 지움
+- 저장소를 읽기만 하는 명령(`serve` 등)은 `user_version`이 4여야 열림. 새 버전은 `collect`를 먼저 실행함. 옛 버전은 4단계 파일을 열지 못함
+
+`collect`의 요약 JSON에 더한 것:
+
+| 필드 | 뜻 |
+|---|---|
+| `calls_file` | 호출 파일의 이름 |
+| `calls.matched`, `calls.unmatched` | 이번 실행이 짝을 찾은 호출, 기다리다 못 찾은 것으로 정한 호출 |
+| `calls.rows`, `calls.incomplete_windows` | 파일의 줄 수, 자료가 없거나 빠진 호출이 있는 창의 수 |
+| `files[].calls.duplicate_spans`, `bad_time`, `bad_id`, `span_limit` | 짝을 찾는 데 쓰지 못한 span. `bad_time`은 SERVER가 아닌 span만 셈 |
+
+### 걸리는 시간
+
+2027-01-02, arm64 노트북. span 26만 개(100 MiB, trace 5만 2천 개, 호출 5만 2천 건)를 빈 저장소에 한 번씩 넣어 잼.
+
+| 항목 | 앞 버전 | 이 버전 |
+|---|---|---|
+| 처음 넣기 | 1.3초 | 3.2초 |
+| 이미 넣은 것을 다시 읽기 | 0.09초 | 0.09초 |
+| 짝 맞추기 | - | 2.7초 |
+| 기다린 span 지우기 | - | 0.3초 |
+| 저장소 파일 | 1 MiB 미만 | 30 MiB |
+
+- 늘어난 크기는 거의 기다리는 span임. 상한 200만 개면 약 230 MiB. 지운 자리는 다시 쓰지만 파일은 줄지 않음
+
+## 안전장치와 테스트
+
+왼쪽을 하나씩 뺀 상태에서 오른쪽이 실패하는 것을 확인함.
+
+| 안전장치 | 테스트 |
+|---|---|
+| 도는 부모, 64단계 상한, 서비스 경계, CLIENT 확인, 원시 경로, ID 검사 | `TestMatchCallsVerdicts`. 경우마다 span의 순서를 뒤집어 한 번 더 |
+| 한 호출의 두 끝이 다른 실행에 나뉨 | `TestCollectWritesGoldenCalls`, `TestGoldenCallsExport` |
+| 기다리는 시간, 밀린 파일 | `TestMatchCallsWaits`, `TestMatchCallsBacklog` |
+| 짝의 수, 엔드포인트의 수, span의 수, trace 크기의 상한 | `TestMatchCallsLimits`, `TestMatchCallsEndpointLimit`, `TestIngestCallSpanLimit`, `TestMatchCallsTraceLimit` |
+| 같은 ID가 둘 | `TestMatchCallsDuplicateSpanID` |
+| CLIENT span의 길이, 창, `revision` | `TestMatchCallsP50IsClientDuration`, `TestMatchCallsWindowIsCalleeEnd`, `TestMatchCallsRevision` |
+| 정리 | `TestPruneDropsWaitingCalls`, `TestPruneDropsOldCalls`, `TestPruneFilesRemovesOldCalls` |
+| 호출 파일의 실패가 엔드포인트 집계를 막지 않음 | `TestCollectKeepsWindowExportWhenCallsFail` |
+
+## 확인 못 하는 것
+
+- [미확인] 실제 Collector의 출력. 합성 span으로만 확인함
+- [미확인] 실제 짝의 수와 trace의 크기. 「상한」은 운영 자료로 다시 정함
+- 서버 span을 여럿 지나 도는 trace(A → B → A인데 부모도 돎)는 선마다 옳아 보여 걸러지지 않음. 멈추지는 않음
+- CLIENT span 없이 trace만 잇는 계측의 호출은 `parent_not_client`로 들어감. 이 칸이 크면 계측을 확인함

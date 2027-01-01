@@ -19,6 +19,7 @@ import (
 const (
 	spanFixture = "../../export/testdata/spans.jsonl"
 	goldenFile  = "../../export/testdata/endpoint-window.v1.golden.jsonl"
+	callsGolden = "../../export/testdata/endpoint-calls.v1.golden.jsonl"
 )
 
 // collectAt은 고정 span 파일의 골든 출력과 같은 시각이다.
@@ -426,7 +427,7 @@ func TestCollectPrunesAfterExport(t *testing.T) {
 		t.Fatal("내보내기 전에 지움")
 	}
 	list, err := os.ReadDir(d.out)
-	if err != nil || len(list) != 2 || list[0].Name() != out.ExportFile || list[1].Name() != "notes.txt" {
+	if err != nil || len(list) != 3 || list[0].Name() != out.CallsFile || list[1].Name() != out.ExportFile || list[2].Name() != "notes.txt" {
 		t.Fatal(list, err)
 	}
 }
@@ -441,5 +442,53 @@ func TestCollectReportsEmptyDocuments(t *testing.T) {
 	out := decodeCollect(t, got.stdout)
 	if len(out.Files) != 1 || out.Files[0].EmptyDocuments != 1 || !strings.Contains(got.stdout, `"empty_documents":1`) {
 		t.Fatalf("%s", got.stdout)
+	}
+}
+
+// 부르는 쪽과 불리는 쪽이 다른 파일, 다른 실행에 들어와도 짝을 맞춘다.
+func TestCollectWritesGoldenCalls(t *testing.T) {
+	d := newCollectDirs(t)
+	for i, run := range []struct {
+		now                time.Time
+		matched, unmatched int64
+	}{{time.Date(2026, 12, 21, 2, 6, 0, 0, time.UTC), 2, 0}, {collectAt, 2, 2}} {
+		name := fmt.Sprintf("calls-spans-%d.jsonl", i+1)
+		writeFile(t, filepath.Join(d.in, name), string(readFile(t, "../../export/testdata/"+name)))
+		got := runAt(t, run.now, d.args()...)
+		if got.code != exitOK || got.stderr != "" {
+			t.Fatalf("%+v", got)
+		}
+		if c := decodeCollect(t, got.stdout).Calls; c.Matched != run.matched || c.Unmatched != run.unmatched {
+			t.Fatalf("%d번째 실행: %+v", i+1, c)
+		}
+	}
+	path := filepath.Join(d.out, export.CallsFileName(collectAt.Truncate(time.Hour)))
+	if b, want := readFile(t, path), readFile(t, callsGolden); string(b) != string(want) {
+		t.Fatalf("골든과 다름\n got: %s\nwant: %s", b, want)
+	}
+	if info, err := os.Stat(path); err != nil || info.Mode() != 0o640 {
+		t.Fatal("기본 권한", info, err)
+	}
+	// 같은 시각에 다시 실행해도 같은 파일이다.
+	if got := runAt(t, collectAt, d.args()...); got.code != exitOK {
+		t.Fatalf("%+v", got)
+	}
+	if b, want := readFile(t, path), readFile(t, callsGolden); string(b) != string(want) {
+		t.Fatalf("다시 실행한 결과가 다름\n got: %s", b)
+	}
+}
+
+// 호출 파일을 쓰지 못해도 먼저 쓴 엔드포인트 집계는 그대로 남고, 실행은 실패로 끝난다.
+func TestCollectKeepsWindowExportWhenCallsFail(t *testing.T) {
+	d := newCollectDirs(t)
+	writeFile(t, filepath.Join(d.in, "spans.jsonl"), string(readFile(t, spanFixture)))
+	if err := os.Mkdir(filepath.Join(d.out, export.CallsFileName(collectAt.Truncate(time.Hour))), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if got := runAt(t, collectAt, d.args()...); got.code != exitFail || got.stdout != "" {
+		t.Fatalf("%+v", got)
+	}
+	if b, want := readFile(t, d.exported()), readFile(t, goldenFile); string(b) != string(want) {
+		t.Fatalf("골든과 다름\n got: %s", b)
 	}
 }

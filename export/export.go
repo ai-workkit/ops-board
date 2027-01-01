@@ -89,13 +89,20 @@ func stamp(t time.Time) string { return t.UTC().Format(time.RFC3339) }
 
 func millis(x float64) float64 { return math.Round(x*1000) / 1000 }
 
-// Write는 저장소를 다 읽고 검증한 뒤 쓰기 시작한다.
-func Write(ctx context.Context, w io.Writer, s *sketch.Store, o Options) (Summary, error) {
+func (o Options) check() error {
 	if o.Grace < 0 || o.AsOf.IsZero() {
-		return Summary{}, fmt.Errorf("%w: grace %s, as_of %s", ErrBadOptions, o.Grace, stamp(o.AsOf))
+		return fmt.Errorf("%w: grace %s, as_of %s", ErrBadOptions, o.Grace, stamp(o.AsOf))
 	}
 	if last := LastClosed(o.AsOf, o.Grace); o.To.After(last) {
-		return Summary{}, fmt.Errorf("%w: to %s, 마지막으로 닫힌 시각 %s", ErrWindowOpen, stamp(o.To), stamp(last))
+		return fmt.Errorf("%w: to %s, 마지막으로 닫힌 시각 %s", ErrWindowOpen, stamp(o.To), stamp(last))
+	}
+	return nil
+}
+
+// Write는 저장소를 다 읽고 검증한 뒤 쓰기 시작한다.
+func Write(ctx context.Context, w io.Writer, s *sketch.Store, o Options) (Summary, error) {
+	if err := o.check(); err != nil {
+		return Summary{}, err
 	}
 	snap, err := s.Snapshot(ctx, o.From, o.To)
 	if err != nil {
@@ -143,21 +150,30 @@ func Write(ctx context.Context, w io.Writer, s *sketch.Store, o Options) (Summar
 // WriteFile은 같은 디렉터리의 임시 파일에 쓰고 권한을 맞춘 뒤 fsync하고 이름을 바꾼다.
 // 실패하면 임시 파일을 지우고 기존 파일을 그대로 둔다.
 func WriteFile(ctx context.Context, path string, s *sketch.Store, o Options) (sum Summary, err error) {
-	mode := o.Mode
+	err = writeFile(path, o.Mode, func(w io.Writer) error {
+		sum, err = Write(ctx, w, s, o)
+		return err
+	})
+	if err != nil {
+		return Summary{}, err
+	}
+	return sum, nil
+}
+
+func writeFile(path string, mode fs.FileMode, write func(io.Writer) error) (err error) {
 	switch mode {
 	case 0:
 		mode = 0o600
 	case 0o600, 0o640, 0o644:
 	default:
-		return Summary{}, fmt.Errorf("%w: 파일 권한 %v", ErrBadOptions, mode)
+		return fmt.Errorf("%w: 파일 권한 %v", ErrBadOptions, mode)
 	}
 	tmp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+".tmp-*")
 	if err != nil {
-		return Summary{}, fmt.Errorf("export: 임시 파일: %w", err)
+		return fmt.Errorf("export: 임시 파일: %w", err)
 	}
 	defer func() {
 		if err != nil {
-			sum = Summary{}
 			// Close를 이미 했으면 두 번째 Close 오류는 버린다. 원래 오류가 먼저다.
 			_ = tmp.Close()
 			if rmErr := os.Remove(tmp.Name()); rmErr != nil {
@@ -165,21 +181,21 @@ func WriteFile(ctx context.Context, path string, s *sketch.Store, o Options) (su
 			}
 		}
 	}()
-	if sum, err = Write(ctx, tmp, s, o); err != nil {
-		return sum, err
+	if err := write(tmp); err != nil {
+		return err
 	}
 	// CreateTemp의 권한은 umask의 영향을 받으므로 이름을 바꾸기 전에 직접 정한다.
 	if err := tmp.Chmod(mode); err != nil {
-		return sum, fmt.Errorf("export: 권한: %w", err)
+		return fmt.Errorf("export: 권한: %w", err)
 	}
 	if err := tmp.Sync(); err != nil {
-		return sum, fmt.Errorf("export: fsync: %w", err)
+		return fmt.Errorf("export: fsync: %w", err)
 	}
 	if err := tmp.Close(); err != nil {
-		return sum, fmt.Errorf("export: 닫기: %w", err)
+		return fmt.Errorf("export: 닫기: %w", err)
 	}
 	if err := os.Rename(tmp.Name(), path); err != nil {
-		return sum, fmt.Errorf("export: 이름 바꾸기: %w", err)
+		return fmt.Errorf("export: 이름 바꾸기: %w", err)
 	}
-	return sum, nil
+	return nil
 }

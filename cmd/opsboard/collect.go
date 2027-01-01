@@ -39,29 +39,48 @@ type collectOutput struct {
 	Schema       string        `json:"schema"`
 	Files        []collectFile `json:"files"` // 읽은 순서. 다시 나열해 또 읽은 파일은 또 들어감
 	ExportFile   string        `json:"export_file"`
+	CallsFile    string        `json:"calls_file"`
+	Calls        collectCalls  `json:"calls"`
 	PrunedRows   int64         `json:"pruned_rows"`
 	RemovedFiles int           `json:"removed_files"`
 }
 
+// collectCalls는 이번 실행이 맞춘 호출과 내보낸 호출 파일의 요약이다.
+type collectCalls struct {
+	Matched           int64 `json:"matched"`
+	Unmatched         int64 `json:"unmatched"`
+	Rows              int   `json:"rows"`
+	IncompleteWindows int   `json:"incomplete_windows"`
+}
+
 // collectFile은 파일 하나를 넣은 sketch.Report다.
 type collectFile struct {
-	Name               string       `json:"name"`
-	Documents          int64        `json:"documents"`
-	DuplicateDocuments int64        `json:"duplicate_documents"`
-	EmptyDocuments     int64        `json:"empty_documents"`
-	Spans              int64        `json:"spans"`
-	NotServer          int64        `json:"not_server"`
-	DuplicateSpans     int64        `json:"duplicate_spans"`
-	BadTime            int64        `json:"bad_time"`
-	TooOld             int64        `json:"too_old"`
-	TooNew             int64        `json:"too_new"`
-	NoService          int64        `json:"no_service"`
-	NoRoute            int64        `json:"no_route"`
-	RawRoute           int64        `json:"raw_route"`
-	NoMethod           int64        `json:"no_method"`
-	KeyLimit           int64        `json:"key_limit"`
-	Accepted           int64        `json:"accepted"`
-	Cache              collectCache `json:"cache"`
+	Name               string           `json:"name"`
+	Documents          int64            `json:"documents"`
+	DuplicateDocuments int64            `json:"duplicate_documents"`
+	EmptyDocuments     int64            `json:"empty_documents"`
+	Spans              int64            `json:"spans"`
+	NotServer          int64            `json:"not_server"`
+	DuplicateSpans     int64            `json:"duplicate_spans"`
+	BadTime            int64            `json:"bad_time"`
+	TooOld             int64            `json:"too_old"`
+	TooNew             int64            `json:"too_new"`
+	NoService          int64            `json:"no_service"`
+	NoRoute            int64            `json:"no_route"`
+	RawRoute           int64            `json:"raw_route"`
+	NoMethod           int64            `json:"no_method"`
+	KeyLimit           int64            `json:"key_limit"`
+	Accepted           int64            `json:"accepted"`
+	Cache              collectCache     `json:"cache"`
+	Calls              collectCallSpans `json:"calls"`
+}
+
+// collectCallSpans는 호출의 짝을 찾는 데 쓰지 못한 span이다.
+type collectCallSpans struct {
+	DuplicateSpans int64 `json:"duplicate_spans"`
+	BadTime        int64 `json:"bad_time"`
+	BadID          int64 `json:"bad_id"`
+	SpanLimit      int64 `json:"span_limit"`
 }
 
 type collectCache struct {
@@ -146,7 +165,8 @@ func checkCollect(o collectOptions) (fs.FileMode, error) {
 	return mode, nil
 }
 
-// runCollect는 넣기, 내보내기, 정리를 차례로 하고 셋이 모두 끝나면 성공을 표시한다. 앞이 실패하면 뒤를 하지 않는다.
+// runCollect는 넣기, 내보내기, 호출 맞추기와 내보내기, 정리를 차례로 하고 모두 끝나면 성공을 표시한다.
+// 앞이 실패하면 뒤를 하지 않는다. 엔드포인트 집계가 먼저라 호출을 맞추지 못해도 그 파일은 나온다.
 func runCollect(ctx context.Context, o collectOptions, opts export.Options, now func() time.Time) (res outcome, err error) {
 	store, err := sketch.Open(ctx, o.db, sketch.DefaultConfig())
 	if err != nil {
@@ -154,7 +174,7 @@ func runCollect(ctx context.Context, o collectOptions, opts export.Options, now 
 	}
 	defer func() { err = errors.Join(err, store.Close()) }()
 
-	out := collectOutput{Schema: collectSchema, ExportFile: export.FileName(opts.To)}
+	out := collectOutput{Schema: collectSchema, ExportFile: export.FileName(opts.To), CallsFile: export.CallsFileName(opts.To)}
 	if out.Files, err = ingestDir(ctx, store, o.in, opts.AsOf, os.Open); err != nil {
 		return res, err
 	}
@@ -162,10 +182,19 @@ func runCollect(ctx context.Context, o collectOptions, opts export.Options, now 
 	if err != nil {
 		return res, err
 	}
+	matched, err := store.MatchCalls(ctx, opts.AsOf)
+	if err != nil {
+		return res, err
+	}
+	calls, err := export.WriteCallsFile(ctx, filepath.Join(o.exportDir, out.CallsFile), store, opts)
+	if err != nil {
+		return res, err
+	}
+	out.Calls = collectCalls{Matched: matched.Matched, Unmatched: matched.Unmatched, Rows: calls.Rows, IncompleteWindows: calls.Incomplete}
 	if out.PrunedRows, err = store.Prune(ctx, opts.AsOf); err != nil {
 		return res, err
 	}
-	if out.RemovedFiles, err = export.PruneFiles(o.exportDir, opts.AsOf.Add(-o.keep), out.ExportFile); err != nil {
+	if out.RemovedFiles, err = export.PruneFiles(o.exportDir, opts.AsOf.Add(-o.keep), out.ExportFile, out.CallsFile); err != nil {
 		return res, err
 	}
 	if err := store.MarkCollected(ctx, now()); err != nil {
@@ -289,7 +318,7 @@ func fileReport(name string, r sketch.Report) collectFile {
 		Spans: r.Spans, NotServer: r.NotServer, DuplicateSpans: r.DuplicateSpans,
 		BadTime: r.BadTime, TooOld: r.TooOld, TooNew: r.TooNew,
 		NoService: r.NoService, NoRoute: r.NoRoute, RawRoute: r.RawRoute, NoMethod: r.NoMethod, KeyLimit: r.KeyLimit,
-		Accepted: r.Accepted, Cache: collectCache(r.Cache),
+		Accepted: r.Accepted, Cache: collectCache(r.Cache), Calls: collectCallSpans(r.Calls),
 	}
 }
 
