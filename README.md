@@ -88,13 +88,13 @@ legend line ctrl "운영 전"
 | 경로 | 내용 | 상태 |
 |---|---|---|
 | `.github/workflows/ci.yml` | 이 저장소 CI | 있음 |
-| `cmd/opsboard/` | 수집·규칙·보고 CLI와 읽기 전용 화면 | `alert-replay`, `burn`, `card`, `collect`, `collect-check`, `candidates`, `cache-cost`, `state`, `vote`, `propose mute`, `propose issue`, `propose block`, `log-errors`, `serve`, `report`, `block-report`, `block-records`만 있음 |
+| `cmd/opsboard/` | 수집·규칙·보고 CLI와 읽기 전용 화면 | `alert-replay`, `burn`, `card`, `deploy-compare`, `collect`, `collect-check`, `candidates`, `cache-cost`, `state`, `vote`, `propose mute`, `propose issue`, `propose block`, `log-errors`, `serve`, `report`, `block-report`, `block-records`만 있음 |
 | `sketch/` | 엔드포인트별 시간대 DDSketch 누적, 엔드포인트 사이의 호출 짝 맞추기 | 있음 |
 | `export/` | 닫힌 시간 창의 JSON Lines 내보내기(`ops-board.endpoint_window.v1`, `ops-board.endpoint_calls.v1`) | 있음 |
 | `rules/` | 늘 느린 곳, 번레이트, 투표, 차단 탐지 규칙 | 늘 느린 곳, 수집 멈춤, 번레이트, 음소거 제안, 로그 오류, 주간 보고, 이슈 목록, 차단 탐지, 주간 차단 보고만 있음 |
 | `candidate/` | 후보 지문과 상태의 SQLite 저장 | 있음 |
 | `alert/` | 알림 지문, 발생, 내보낸 기록(낸 실행의 id 포함), 투표, 음소거 기록의 SQLite 저장 | 있음 |
-| `card/` | 알림 하나의 초동 카드(증거 다섯 항목) | 있음 |
+| `card/` | 알림 하나의 초동 카드(증거 다섯 항목), 배포 하나의 앞뒤 비교 | 있음 |
 | `score/` | 사람의 반응을 Score JSON Lines로 저장 | 있음 |
 | `proposal/` | 승인받을 액션 제안 문서와 파일 제출 | `mute_alert`, `create_issue`, `block_ip` |
 | `runrecord/` | 실행 한 번의 `record.Span` 생성, 검사, JSON Lines 저장 | 있음 |
@@ -489,6 +489,37 @@ go run ./cmd/opsboard card --alerts-db out/alerts.db --fingerprint <지문> --ru
 - 도입 뒤: `built_at - fired_at`에 게시 시간을 더한 값
 - 게시 시작 한 달 뒤 중앙값이 기준선보다 줄지 않으면 `card`와 게시를 뺌
 
+## 배포 앞뒤 비교
+
+배포 하나를 고르면 그 시각의 앞뒤 같은 길이의 요청 수와 나쁜 요청 비율을 SLO마다 나란히 냄. `card`가 읽는 지표만 읽고 좋아졌는지 나빠졌는지는 적지 않음.
+
+```sh
+go run ./cmd/opsboard deploy-compare --deployment demo/demo-shop [--replicaset <이름>] [--window 1h] --rules rules/card.yaml --burn-rules rules/burn.yaml \
+  --prometheus http://127.0.0.1:20090 [--out out/deploy.json] --bot-version 0.1.0 --trigger human --data-scope internal
+```
+
+- `--replicaset` 없이 실행하면 최근 배포 5개의 이름과 시각(`deploys`)만 나옴. 거기서 골라 다시 실행함
+- `--deployment`는 `rules/card.yaml`의 `namespace`/`deployment`. 그 배포에 이어진 SLO를 모두 냄
+
+```json
+{"slo":"demo-shop-latency","service":"demo-shop",
+ "before":{"from":"2026-12-22T02:06:00Z","to":"2026-12-22T03:06:00Z","status":"ok","requests":1000,"bad_ratio":0.01},
+ "after":{"from":"2026-12-22T03:06:00Z","to":"2026-12-22T04:06:00Z","status":"unknown","reason":"few_requests","requests":42,"bad_ratio":null}}
+```
+
+- `status`가 `unknown`이면 「모름」. `bad_ratio`는 `null`
+  - `few_requests`: 요청이 `rules/burn.yaml`의 `min_requests`보다 적음
+  - `too_early`: 배포 뒤 창이 아직 닫히지 않음. 앞 창을 줄여 맞추지 않음
+  - `no_data`: 전체 요청의 시계열이 없음. 보관 기간보다 앞이거나 수집이 없던 때
+  - `no_good_series`: `good`의 시계열이 없어 나쁜 요청 수를 모름
+- 조회에 실패한 창은 `failed`이고 나머지는 그대로 냄
+- `other_deploys`는 두 창 안에 생긴 같은 배포의 다른 ReplicaSet. 있으면 앞뒤가 그 배포와 섞임
+- 배포 시각은 ReplicaSet이 생긴 시각. 뒤 창의 앞부분에는 교체가 끝나기 전 옛 파드의 요청이 섞임. 롤백과 지워진 ReplicaSet은 목록에 없음(`note: rollback_not_shown`)
+- 앞뒤 차이가 배포 때문인지는 가르지 못함. 시간대에 따른 트래픽 변화와 다른 서비스의 배포가 섞임
+- 종료 코드: 0 결과를 냄(창이 실패해도 0, 경고는 stderr), 1 배포 목록 조회 실패, 2 인자·규칙 파일 오류나 없는 배포, 4 실행 기록이나 결과 저장 실패
+- 토큰 환경 변수는 `OPSBOARD_PROMETHEUS_TOKEN`
+- 계약은 `docs/design/v0.2.md`의 「배포 앞뒤 비교」 절
+
 ## 늘 느린 엔드포인트 후보
 
 ```sh
@@ -737,7 +768,7 @@ go run ./cmd/opsboard block-report --week 2026-W53 --records block-records.json 
 
 ## 실행 기록
 
-`alert-replay`, `burn`, `card`, `collect`, `collect-check`, `candidates`, `cache-cost`, `propose mute`, `propose issue`, `propose block`, `log-errors`, `report`, `block-report`, `block-records`는 실행마다 `record.Span`(bot-record e123192000be) 한 줄을 `--spans-out`(기본 `out/spans.jsonl`)에 붙임.
+`alert-replay`, `burn`, `card`, `deploy-compare`, `collect`, `collect-check`, `candidates`, `cache-cost`, `propose mute`, `propose issue`, `propose block`, `log-errors`, `report`, `block-report`, `block-records`는 실행마다 `record.Span`(bot-record e123192000be) 한 줄을 `--spans-out`(기본 `out/spans.jsonl`)에 붙임.
 
 - 필수 인자: `--bot-version`, `--trigger`(`human`, `schedule`, `interject`, `bot`), `--data-scope`(`internal`, `customer`)
 - 순서: 인자·규칙 파일 확인 → 판정과 상태 반영 → span 검증과 `--spans-out` 열기 → 결과 쓰기 → 제안 문서를 `--out-dir`의 임시 파일로 준비(`propose mute`, `propose issue`, `propose block`) → span 저장 → 제안 문서 이름 바꾸기 → 알림을 내보냈거나 제안했다는 표시(`burn`, `collect-check`, `propose mute`, `propose block`)
@@ -755,15 +786,15 @@ go run ./cmd/opsboard block-report --week 2026-W53 --records block-records.json 
 |---|---|
 | `bot.id` | `ops-board` |
 | `bot.version`, `bot.trigger`, `bot.data_scope` | 인자 값 |
-| `bot.task_key` | `slow-candidates:<날짜>`, `cache-cost:<from>/<to>`, `collect:<to>`, `collect-check:<실행 시각의 정시>`, `burn:<실행 시각의 분>`, `card:<알림 지문>`, `propose-mute:<UTC 날짜>`, `propose-issue:<후보 지문>`, `log-errors:<ISO 주>`, `report:<ISO 주>`, `propose-block:<창 끝>`, `alert-replay:<옛 규칙 파일 해시>/<새 규칙 파일 해시>`, `block-report:<ISO 주>`, `block-records:<실행 시각의 분>`. 다시 실행해도 같은 값 |
+| `bot.task_key` | `slow-candidates:<날짜>`, `cache-cost:<from>/<to>`, `collect:<to>`, `collect-check:<실행 시각의 정시>`, `burn:<실행 시각의 분>`, `card:<알림 지문>`, `deploy-compare:<실행 시각의 분>`, `propose-mute:<UTC 날짜>`, `propose-issue:<후보 지문>`, `log-errors:<ISO 주>`, `report:<ISO 주>`, `propose-block:<창 끝>`, `alert-replay:<옛 규칙 파일 해시>/<새 규칙 파일 해시>`, `block-report:<ISO 주>`, `block-records:<실행 시각의 분>`. 다시 실행해도 같은 값 |
 | `bot.execution_status` | `success`, `undecidable`(종료 코드 3), `timeout`(`--timeout` 초과), `failure`(`collect-check`가 문제를 찾았거나 `alert-replay`가 새로 놓친 장애를 찾은 종료 코드 5, `propose mute`와 `propose block`이 파라미터를 거부했거나 `propose block`이 제안을 멈춘 종료 코드 1 포함) |
 | `bot.rule_id`, `bot.rule_version` | 규칙 파일(`rules/slow.yaml`, `rules/collect.yaml`, `rules/burn.yaml`, `rules/card.yaml`, `rules/mute.yaml`, `rules/logs.yaml`, `rules/issue-targets.yaml`, `rules/report.yaml`, `rules/block.yaml`, `rules/block-report.yaml`)의 `id`와 파일 해시. `alert-replay`, `collect`, `block-records`는 없음 |
 | `bot.output_ref` | 결과 JSON의 SHA-256. 결과를 내지 못하면 없음 |
 | `bot.latency_ms` | 실행 시간 |
-| `bot.ops_board.command` | `alert-replay`, `burn`, `card`, `collect`, `collect-check`, `candidates`, `cache-cost`, `propose-mute`, `propose-issue`, `propose-block`, `log-errors`, `report`, `block-report`, `block-records` |
+| `bot.ops_board.command` | `alert-replay`, `burn`, `card`, `deploy-compare`, `collect`, `collect-check`, `candidates`, `cache-cost`, `propose-mute`, `propose-issue`, `propose-block`, `log-errors`, `report`, `block-report`, `block-records` |
 | `bot.proposed_action` | `propose`가 제안을 냈을 때만. 액션, 대상(`mute`는 `alert:<지문>`, `issue`는 저장소나 프로젝트, `block`은 차단 대상 대역), 규칙 id·버전·지문 |
 | `bot.on_behalf_of` | `propose issue`의 `--by` |
-| `bot.ops_board.<수>` | `candidates`: `candidates`, `new`, `returned`, `suppressed`, `issued`, `resolved`, `undecided`, `stopped`, `evidence_missing`. `cache-cost`: `prefixes`, `unmapped`, `evidence_missing`. `collect`: `files`, `documents`, `duplicate_documents`, `spans`, `accepted`, `rejected`, `export_rows`, `empty_windows`. `collect-check`: `problems`, `runs`, `received`, `notices`. `alert-replay`: `incidents`, `missed`, `late`, `undecided`, `alerts`, `alerts_undecided`. `burn`: `slos`, `page`, `ticket`, `stopped`, `low_traffic`, `no_data`, `notices`, `muted`(`--alertmanager`가 없으면 0). `propose-mute`: `alerts`, `eligible`, `proposed`, `cooling_down`, `over_limit`, `rejected`. `propose-issue`: `proposed`. `propose-block`: `records`, `dropped`, `clients`, `targets`, `excluded`, `over_limit`, `cooling_down`, `waiting`, `proposed`, `rejected`, `stopped`(멈췄으면 1), `notices`. `card`: `items_ok`, `items_empty`, `items_failed`, `items_not_configured`. `log-errors`: `records`, `errors`, `templates`, `alerted`, `known`, `new`, `returned`, `over_limit`, `unparsed`. `report`: `new`, `returned`, `converted`, `deltas`, `pending`, `notices`, `scores`. `block-report`: `proposed`, `missing`, `unlinked`(짝을 모르는 제안), `approved`, `unapproved`, `apply_failed`, `readback_failed`, `readback_unknown`, `wrong_blocks`, `overdue`. `block-records`: `proposals`, `executions`, `readback_failed`, `unblocked`, `gateways`, `rules`. `rejected`는 집계에 넣지 못한 서버 span(시각 이상, 서비스·라우트·메서드 거부, 키 상한). 실패하면 없음 |
+| `bot.ops_board.<수>` | `candidates`: `candidates`, `new`, `returned`, `suppressed`, `issued`, `resolved`, `undecided`, `stopped`, `evidence_missing`. `cache-cost`: `prefixes`, `unmapped`, `evidence_missing`. `collect`: `files`, `documents`, `duplicate_documents`, `spans`, `accepted`, `rejected`, `export_rows`, `empty_windows`. `collect-check`: `problems`, `runs`, `received`, `notices`. `alert-replay`: `incidents`, `missed`, `late`, `undecided`, `alerts`, `alerts_undecided`. `burn`: `slos`, `page`, `ticket`, `stopped`, `low_traffic`, `no_data`, `notices`, `muted`(`--alertmanager`가 없으면 0). `propose-mute`: `alerts`, `eligible`, `proposed`, `cooling_down`, `over_limit`, `rejected`. `propose-issue`: `proposed`. `propose-block`: `records`, `dropped`, `clients`, `targets`, `excluded`, `over_limit`, `cooling_down`, `waiting`, `proposed`, `rejected`, `stopped`(멈췄으면 1), `notices`. `card`: `items_ok`, `items_empty`, `items_failed`, `items_not_configured`. `deploy-compare`: `deploys`, `windows_ok`, `windows_unknown`, `windows_failed`. `log-errors`: `records`, `errors`, `templates`, `alerted`, `known`, `new`, `returned`, `over_limit`, `unparsed`. `report`: `new`, `returned`, `converted`, `deltas`, `pending`, `notices`, `scores`. `block-report`: `proposed`, `missing`, `unlinked`(짝을 모르는 제안), `approved`, `unapproved`, `apply_failed`, `readback_failed`, `readback_unknown`, `wrong_blocks`, `overdue`. `block-records`: `proposals`, `executions`, `readback_failed`, `unblocked`, `gateways`, `rules`. `rejected`는 집계에 넣지 못한 서버 span(시각 이상, 서비스·라우트·메서드 거부, 키 상한). 실패하면 없음 |
 | `bot.ops_board.fingerprints` | 새로 나왔거나 되돌아온 후보의 지문. 최대 50개, 넘은 수는 `fingerprints_omitted` |
 
 - `evidence_missing`은 근거 `status`가 `ok`가 아닌 후보(접두사) 수. `--tempo`를 주지 않으면 전부
@@ -863,6 +894,7 @@ go test -race ./...
 - `card`: 가짜 Prometheus와 Tempo로 다섯 항목, 항목별 조회 실패, 빈 결과, 대표 trace 순서, 다른 배포의 ReplicaSet·파드 제외, 설정한 두 곳 밖의 호출 0회를 `go test -race`로 확인함
 - 로컬 스택에서 데모 부하 180초 뒤 `burn`의 지문으로 `card`를 실행해 `series`, `traces`는 `ok`, `compare`, `deploys`, `pods`는 `empty`임을 확인함. Tempo를 멈추고 다시 실행하면 `traces`만 `failed`(`connect`)
 - `card`의 `deploys`, `pods`는 kube-state-metrics가 붙은 환경에서 확인하지 못함. 이름과 라벨은 v2.21.0 문서 기준이고 `rules/card.yaml`의 값과 데모 대상은 가정값
+- `deploy-compare`: 가짜 Prometheus로 앞뒤 창의 값, 요청 하한의 경계, 닫히지 않은 창, 없는 시계열, 창 하나의 조회 실패, 창에 든 다른 배포를 `go test -race`로 확인함. kube-state-metrics가 붙은 환경에서는 확인하지 못함
 - 첫 정보 시간의 기준선과 한 달 뒤 비교, 메신저 게시는 하지 않음
 - `vote`, `propose mute`, 음소거 확인: 합성 신호와 가짜 Alertmanager로 조건 만족·미달, 넓은 매처 거부, 심각도 상향, 만료, 조회 실패, 재제안 간격을 `go test -race`로 확인함
 - 실제 Alertmanager에 붙여 `burn --alertmanager`를 실행해 보지는 않음. 응답 형식은 v0.35.1 openapi 기준

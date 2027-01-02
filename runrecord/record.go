@@ -35,13 +35,14 @@ var countKeys = map[string][]string{
 	"block-records": {"proposals", "executions", "readback_failed", "unblocked", "gateways", "rules"},
 	"block-report": {"proposed", "missing", "unlinked", "approved", "unapproved", "apply_failed", "readback_failed",
 		"readback_unknown", "wrong_blocks", "overdue"},
-	"burn":          {"slos", "page", "ticket", "stopped", "low_traffic", "no_data", "notices", "muted"},
-	"candidates":    {"candidates", "new", "returned", "suppressed", "issued", "resolved", "undecided", "stopped", "evidence_missing"},
-	"cache-cost":    {"prefixes", "unmapped", "evidence_missing"},
-	"card":          {"items_ok", "items_empty", "items_failed", "items_not_configured"},
-	"collect":       {"files", "documents", "duplicate_documents", "spans", "accepted", "rejected", "export_rows", "empty_windows"},
-	"collect-check": {"problems", "runs", "received", "notices"},
-	"log-errors":    {"records", "errors", "templates", "alerted", "known", "new", "returned", "over_limit", "unparsed"},
+	"burn":           {"slos", "page", "ticket", "stopped", "low_traffic", "no_data", "notices", "muted"},
+	"candidates":     {"candidates", "new", "returned", "suppressed", "issued", "resolved", "undecided", "stopped", "evidence_missing"},
+	"cache-cost":     {"prefixes", "unmapped", "evidence_missing"},
+	"card":           {"items_ok", "items_empty", "items_failed", "items_not_configured"},
+	"collect":        {"files", "documents", "duplicate_documents", "spans", "accepted", "rejected", "export_rows", "empty_windows"},
+	"collect-check":  {"problems", "runs", "received", "notices"},
+	"deploy-compare": {"deploys", "windows_ok", "windows_unknown", "windows_failed"},
+	"log-errors":     {"records", "errors", "templates", "alerted", "known", "new", "returned", "over_limit", "unparsed"},
 	"propose-block": {"records", "dropped", "clients", "targets", "excluded", "over_limit", "cooling_down", "waiting",
 		"proposed", "rejected", "stopped", "notices"},
 	"propose-issue": {"proposed"},
@@ -55,7 +56,7 @@ var withoutRule = []string{"alert-replay", "block-records", "collect"}
 // Run은 실행 한 번의 사실이다.
 type Run struct {
 	BotVersion, Trigger, DataScope string
-	Command                        string // alert-replay, block-records, block-report, burn, card, candidates, cache-cost, collect, collect-check, log-errors, propose-block, propose-issue, propose-mute, report
+	Command                        string // alert-replay, block-records, block-report, burn, card, candidates, cache-cost, collect, collect-check, deploy-compare, log-errors, propose-block, propose-issue, propose-mute, report
 	TaskKey                        string
 	Status                         string // success, failure, timeout, undecidable
 	RuleID, RuleVersion            string // 규칙을 쓰지 않는 alert-replay, block-records, collect는 비움
