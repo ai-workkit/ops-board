@@ -1,5 +1,5 @@
-// Package card는 알림 하나의 초동 카드를 만든다. 증거만 담고 원인 문장을 만들지 않으며 모델을 부르지 않는다.
-// 계약은 docs/design/v0.2.md의 #21 절에 있다.
+// Package card는 알림 하나의 초동 카드와 배포 하나의 앞뒤 비교를 만든다. 증거만 담고 원인 문장을 만들지 않으며 모델을 부르지 않는다.
+// 계약은 docs/design/v0.2.md의 #21 절과 「배포 앞뒤 비교」 절에 있다.
 package card
 
 import (
@@ -92,6 +92,7 @@ type Compare struct {
 type ReplicaSet struct {
 	Name      string `json:"name"`
 	CreatedAt string `json:"created_at"`
+	at        time.Time
 }
 
 // Deploys는 최근에 생긴 ReplicaSet이다.
@@ -263,36 +264,37 @@ func series(ctx context.Context, q metrics.Querier, rule rules.Card, s rules.SLO
 	return out
 }
 
-func compare(ctx context.Context, q metrics.Querier, rule rules.Card, s rules.SLO, fired time.Time) Compare {
-	// window는 at에서 끝나는 창이다. 전체 요청의 시계열이 없으면 nil이다.
-	window := func(at time.Time) (*Ratio, error) {
-		value := func(sel metrics.Selector) (float64, bool, error) {
-			found, err := q.Instant(ctx, metrics.Increase(sel, compareWindow), at)
-			if err != nil {
-				return 0, false, err
-			}
-			points, err := one(found)
-			if err != nil || len(points) == 0 {
-				return 0, false, err
-			}
-			return points[0].Value, true, nil
-		}
-		total, has, err := value(s.Total)
+// windowRatio는 at에서 끝나는 window의 값이다. 전체 요청의 시계열이 없으면 nil이다.
+func windowRatio(ctx context.Context, q metrics.Querier, s rules.SLO, window time.Duration, at time.Time) (*Ratio, error) {
+	value := func(sel metrics.Selector) (float64, bool, error) {
+		found, err := q.Instant(ctx, metrics.Increase(sel, window), at)
 		if err != nil {
-			return nil, err
+			return 0, false, err
 		}
-		other, found, err := value(badSelector(s))
-		if err != nil || !has {
-			return nil, err
+		points, err := one(found)
+		if err != nil || len(points) == 0 {
+			return 0, false, err
 		}
-		r := ratio(s, total, other, found)
-		return &r, nil
+		return points[0].Value, true, nil
 	}
-	now, err := window(fired)
+	total, has, err := value(s.Total)
+	if err != nil {
+		return nil, err
+	}
+	other, found, err := value(badSelector(s))
+	if err != nil || !has {
+		return nil, err
+	}
+	r := ratio(s, total, other, found)
+	return &r, nil
+}
+
+func compare(ctx context.Context, q metrics.Querier, rule rules.Card, s rules.SLO, fired time.Time) Compare {
+	now, err := windowRatio(ctx, q, s, compareWindow, fired)
 	if err != nil {
 		return Compare{State: failure(err)}
 	}
-	before, err := window(fired.Add(-rule.CompareOffset))
+	before, err := windowRatio(ctx, q, s, compareWindow, fired.Add(-rule.CompareOffset))
 	if err != nil {
 		return Compare{State: failure(err)}
 	}
@@ -351,33 +353,38 @@ func replicaSets(ctx context.Context, q metrics.Querier, t rules.CardTarget, at 
 	return out, nil
 }
 
-func deploys(ctx context.Context, q metrics.Querier, rule rules.Card, t rules.CardTarget, fired, now time.Time) Deploys {
-	out := Deploys{State: State{Status: Empty}, Note: noteRollback}
+// created는 since부터 now까지 생긴 배포의 ReplicaSet이다. 최근순이다.
+func created(ctx context.Context, q metrics.Querier, t rules.CardTarget, since, now time.Time) ([]ReplicaSet, error) {
 	owned, err := replicaSets(ctx, q, t, now)
 	if err != nil {
-		out.State = failure(err)
-		return out
+		return nil, err
 	}
-	created, err := instant(ctx, q, "kube_replicaset_created", map[string]string{"namespace": t.Namespace}, now)
+	found, err := instant(ctx, q, "kube_replicaset_created", map[string]string{"namespace": t.Namespace}, now)
+	if err != nil {
+		return nil, err
+	}
+	var out []ReplicaSet
+	for _, s := range found {
+		name, at := s.Labels["replicaset"], time.Unix(int64(s.Points[0].Value), 0)
+		if owned[name] && !at.Before(since) && !at.After(now) {
+			out = append(out, ReplicaSet{Name: name, CreatedAt: stamp(at), at: at})
+		}
+	}
+	slices.SortFunc(out, func(a, b ReplicaSet) int { return cmp.Or(b.at.Compare(a.at), cmp.Compare(a.Name, b.Name)) })
+	return out, nil
+}
+
+func deploys(ctx context.Context, q metrics.Querier, rule rules.Card, t rules.CardTarget, fired, now time.Time) Deploys {
+	out := Deploys{State: State{Status: Empty}, Note: noteRollback}
+	found, err := created(ctx, q, t, fired.Add(-rule.DeployLookback), now)
 	if err != nil {
 		out.State = failure(err)
 		return out
 	}
-	since := fired.Add(-rule.DeployLookback)
-	for _, s := range created {
-		name, at := s.Labels["replicaset"], time.Unix(int64(s.Points[0].Value), 0)
-		if owned[name] && !at.Before(since) && !at.After(now) {
-			out.ReplicaSets = append(out.ReplicaSets, ReplicaSet{Name: name, CreatedAt: stamp(at)})
-		}
-	}
-	if len(out.ReplicaSets) == 0 {
+	if len(found) == 0 {
 		return out
 	}
-	// stamp는 UTC RFC3339라 문자열 순서가 시각 순서다.
-	slices.SortFunc(out.ReplicaSets, func(a, b ReplicaSet) int {
-		return cmp.Or(cmp.Compare(b.CreatedAt, a.CreatedAt), cmp.Compare(a.Name, b.Name))
-	})
-	out.ReplicaSets = out.ReplicaSets[:min(len(out.ReplicaSets), maxDeploys)]
+	out.ReplicaSets = found[:min(len(found), maxDeploys)]
 	out.Status = OK
 	return out
 }

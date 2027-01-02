@@ -43,6 +43,9 @@ const usage = `사용법:
       --bot-version <값> --trigger <human|schedule|interject|bot> --data-scope <internal|customer> [--spans-out out/spans.jsonl]
   opsboard collect-check --db <파일> --rules <파일> --alerts-db <파일> [--out <파일>] [--timeout 10m]
       --bot-version <값> --trigger <human|schedule|interject|bot> --data-scope <internal|customer> [--spans-out out/spans.jsonl]
+  opsboard deploy-compare --deployment <네임스페이스>/<이름> [--replicaset <이름>] [--window 1h] --rules <파일> --burn-rules <파일> --prometheus <URL>
+      [--out <파일>] [--timeout 10m]
+      --bot-version <값> --trigger <human|schedule|interject|bot> --data-scope <internal|customer> [--spans-out out/spans.jsonl]
   opsboard log-errors --week <2006-W01> --logs <디렉터리> --rules <파일> --state-db <파일> --alerts-db <파일> [--checkout <서비스>=<경로>]
       [--out <파일>] [--timeout 10m]
       --bot-version <값> --trigger <human|schedule|interject|bot> --data-scope internal [--spans-out out/spans.jsonl]
@@ -101,6 +104,8 @@ func run(ctx context.Context, args []string, e env) int {
 			return collect(ctx, args[1:], e)
 		case "collect-check":
 			return collectCheck(ctx, args[1:], e)
+		case "deploy-compare":
+			return deployCompare(ctx, args[1:], e)
 		case "log-errors":
 			return logErrors(ctx, args[1:], e)
 		case "propose":
